@@ -478,7 +478,10 @@ export class App {
     const l = this.link;
     if (!l) return;
     const guest = l.members.find((p) => p.userId !== l.myId);
-    if (!guest) return;
+    if (!guest || !guest.online) {
+      this.game?.toast('Your rival is not in the room any more.');
+      return;
+    }
     const me = l.members.find((p) => p.userId === l.myId);
     const m = newMatch({ seed: hashSeed(`${l.code}:${Date.now()}`), names: [me?.name ?? this.myName(), guest.name], bots: [null, null], laws: this.urlLaws() });
     const hs = new HostSession(m, l);

@@ -11,8 +11,8 @@ export interface Settings {
   particles: boolean;
   numbers: 'short' | 'long';
   botLevel: BotLevel;
-  /** buy 1 / 10 / 100 at a time */
-  buyStep: 1 | 10 | 100;
+  /** buy 1 / 10 / 100 at a time, or 0 = as many as you can afford */
+  buyStep: 0 | 1 | 10 | 100;
 }
 
 export interface Stats {

@@ -207,13 +207,13 @@ function claimGold(m: MatchState, pi: number, events?: Event[]): void {
 }
 
 /** why this player cannot use a power right now ('' = they can) */
-export function powerBlock(m: MatchState, pi: number, id: string): string {
+export function powerBlock(m: MatchState, pi: number, id: string, rr?: ReturnType<typeof rates>): string {
   const p = m.players[pi]!;
   const d = POWER_INDEX[id];
   if (!d) return 'Unknown power';
   if (m.phase !== 'play') return 'Not now';
   if (m.t < powersOpenAt()) return 'Powers unlock soon';
-  const r = rates(m, p);
+  const r = rr ?? rates(m, p);
   if (r.noPowers) return 'Truce: no powers';
   if (r.jammed) return 'Jammed';
   if (m.t < p.powerReadyAt) return 'Cooling down';

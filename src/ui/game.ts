@@ -18,8 +18,8 @@ import { el } from './dom';
 export interface GameOpts {
   reducedMotion: boolean;
   particles: boolean;
-  buyStep: 1 | 10 | 100;
-  onBuyStep: (n: 1 | 10 | 100) => void;
+  buyStep: 0 | 1 | 10 | 100;
+  onBuyStep: (n: 0 | 1 | 10 | 100) => void;
   onMenu: () => void;
 }
 
@@ -71,6 +71,7 @@ export class GameScreen {
   private dpr = Math.min(2, window.devicePixelRatio || 1);
   private sizeKey = '';
   private lastGoldId = -1;
+  private warned = 0;
   disposed = false;
 
   constructor(s: Session, o: GameOpts) {
@@ -129,10 +130,9 @@ export class GameScreen {
       this.ref('log', el('div', { class: 'log' })),
     ]);
     const steps = el('div', { class: 'seg small' });
-    for (const n of [1, 10, 100] as const) {
-      steps.append(el('button', { class: this.o.buyStep === n ? 'on' : '', 'data-step': String(n), onclick: () => this.setStep(n) }, `×${n}`));
+    for (const n of [1, 10, 100, 0] as const) {
+      steps.append(el('button', { class: this.o.buyStep === n ? 'on' : '', 'data-step': String(n), title: n ? `Buy ${n} at a time` : 'Buy as many as you can afford (Shift+click does this too)', onclick: () => this.setStep(n) }, n ? `×${n}` : 'Max'));
     }
-    steps.append(el('button', { class: '', 'data-step': 'max', title: 'Hold Shift to buy as many as you can', onclick: () => this.toast('Hold Shift while clicking to buy as many as you can afford.') }, 'Max'));
     const blds = el('div', { class: 'blds' });
     for (let b = 0; b < NB; b++) {
       const bd = BUILDINGS[b]!;
@@ -195,7 +195,7 @@ export class GameScreen {
     this.s.intent(it);
   }
 
-  private setStep(n: 1 | 10 | 100): void {
+  private setStep(n: 0 | 1 | 10 | 100): void {
     this.o.buyStep = n;
     this.o.onBuyStep(n);
     this.root.querySelectorAll<HTMLElement>('.seg.small button[data-step]').forEach((b) => b.classList.toggle('on', b.dataset.step === String(n)));
@@ -203,7 +203,7 @@ export class GameScreen {
   }
 
   private buy(b: number, max: boolean): void {
-    this.send({ k: 'buy', b, n: max ? -1 : this.o.buyStep });
+    this.send({ k: 'buy', b, n: max || !this.o.buyStep ? -1 : this.o.buyStep });
   }
 
   private eggPointer(e: PointerEvent): void {
@@ -351,6 +351,16 @@ export class GameScreen {
       const nx = m.shiftQueue[0] ? SHIFT_INDEX[m.shiftQueue[0]] : null;
       if (nx && m.nextShiftAt - m.t < BAL.shiftWarnMs) mods.append(el('span', { class: 'chip next', title: `Coming next: ${nx.flavor}\n${describe(nx.fx)}` }, `Next: ${nx.name}`));
     }
+    // a heads-up 30 s before each Shift
+    const nx2 = m.shiftQueue[0];
+    if (nx2 && m.phase === 'play' && m.nextShiftAt - m.t < BAL.shiftWarnMs && this.warned !== m.nextShiftAt) {
+      this.warned = m.nextShiftAt;
+      const sh = SHIFT_INDEX[nx2];
+      if (sh) {
+        Sfx.goldAppear();
+        this.toast(`Next Shift in 30 s: ${sh.name}: ${sh.flavor}`);
+      }
+    }
     const play = Math.max(0, m.t - BAL.countdownMs);
     this.set(this.q.get('clock')!, `⏱ ${fmtTime(play)} · next Shift ${fmtTime(m.nextShiftAt - m.t)}`);
   }
@@ -384,8 +394,9 @@ export class GameScreen {
     const pos = (n: number): number => Math.max(0, Math.min(1, Math.log10(Math.max(1, n)) / Math.log10(m.target)));
     this.q.get('fillMe')!.style.width = `${(pos(p.made) * 100).toFixed(2)}%`;
     this.q.get('fillRival')!.style.width = `${(pos(o.made) * 100).toFixed(2)}%`;
-    this.set(this.q.get('raceMe')!, `You: ${fmt(p.made, 'short')} laid`);
-    this.set(this.q.get('raceRival')!, `${o.name}: ${fmt(o.made, 'short')}`);
+    const eta = (q: PlayerState): string => (q.eps > 0 && m.phase === 'play' ? ` · ~${fmtTime(((m.target - q.made) / q.eps) * 1000)} to go` : '');
+    this.set(this.q.get('raceMe')!, `You: ${fmt(p.made, 'short')}${eta(p)}`);
+    this.set(this.q.get('raceRival')!, `${o.name}: ${fmt(o.made, 'short')}${eta(o)}`);
   }
 
   private updateRival(m: MatchState, o: PlayerState): void {
@@ -422,7 +433,7 @@ export class GameScreen {
     const cdPct = m.t < p.powerReadyAt ? ((p.powerReadyAt - m.t) / cdTotal) * 100 : m.t < open ? ((open - m.t) / BAL.powersLockMs) * 100 : 0;
     for (const d of POWERS) {
       const b = this.powerButtons.get(d.id)!;
-      const why = powerBlock(m, me, d.id);
+      const why = powerBlock(m, me, d.id, r);
       b.disabled = !!why;
       b.classList.toggle('ready', !why);
       b.title = why ? `${d.name}: ${why}` : d.desc;
@@ -460,7 +471,7 @@ export class GameScreen {
       const vis = buildingVisible(p, b);
       btn.classList.toggle('hidden', !vis && !(b > 0 && buildingVisible(p, b - 1)));
       btn.classList.toggle('locked', !vis);
-      const n = this.o.buyStep;
+      const n = this.o.buyStep || Math.max(1, maxAffordable(r, b, p.owned[b]!, p.bank));
       const cost = buildingCost(r, b, p.owned[b]!, n);
       const can = vis && cost <= p.bank && !r.noBuy;
       btn.classList.toggle('no', !can);
@@ -500,7 +511,7 @@ export class GameScreen {
       if (!buildingVisible(p, b)) {
         html = [el('div', { class: 't1' }, '???'), el('div', { class: 'fx' }, `Lay ${fmt(bd.cost * 0.5)} eggs to reveal.`)];
       } else {
-        const n = this.o.buyStep;
+        const n = this.o.buyStep || Math.max(1, maxAffordable(r, b, p.owned[b]!, p.bank));
         const cost = buildingCost(r, b, p.owned[b]!, n);
         const each = r.each[b]!;
         const total = each * p.owned[b]!;
