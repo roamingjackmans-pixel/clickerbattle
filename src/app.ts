@@ -6,6 +6,7 @@ import { hashSeed } from './core/rng';
 import { apply, type Intent } from './core/sim';
 import { newMatch, type BotLevel, type MatchState } from './core/state';
 import { BAL } from './data/balance';
+import { BUILDINGS } from './data/buildings';
 import { describe } from './data/effects';
 import { LAW_INDEX, LAWS, SHIFT_INDEX } from './data/modifiers';
 import { GuestSession, HostSession, LocalSession, type GuestMsg, type HostMsg, type Session } from './game/session';
@@ -127,6 +128,7 @@ export class App {
             b('Play Online (1v1)', () => this.online(), 'btn blue'),
             el('div', { class: 'row' }, [b('How to Play', () => this.howTo(), 'btn alt'), b('Settings', () => this.settings(), 'btn alt'), b('Stats', () => this.stats(), 'btn alt')]),
           ]),
+          el('div', { class: 'parade', title: 'From a Webbed Flipper to the Omnipotent Platypus' }, BUILDINGS.map((_, i) => el('img', { src: buildingIconUrl(i, 96), alt: '' }))),
         ]),
       ]),
     );

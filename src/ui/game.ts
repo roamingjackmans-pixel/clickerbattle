@@ -326,7 +326,8 @@ export class GameScreen {
     this.updatePowers(m, p, r);
     this.updateStore(m, p, r);
     this.updateLog(m);
-    this.drawEgg(m, p, dtMs);
+    this.drawEgg(m, p, r, dtMs);
+    this.adapt(dtMs);
     this.drawField(p);
     this.updateTip(m, p, r);
     // countdown
@@ -438,7 +439,12 @@ export class GameScreen {
       b.classList.toggle('ready', !why);
       b.title = why ? `${d.name}: ${why}` : d.desc;
       this.set(b.querySelector('.cost') as HTMLElement, fmt(powerCost(m, p, r, d.id), 'short'));
-      (b.querySelector('.cd') as HTMLElement).style.setProperty('--cd', `${Math.max(0, Math.min(100, cdPct)).toFixed(1)}%`);
+      const cdEl = b.querySelector('.cd') as HTMLElement;
+      const cdv = `${Math.round(Math.max(0, Math.min(100, cdPct)))}%`;
+      if (this.txt.get(cdEl) !== cdv) {
+        this.txt.set(cdEl, cdv);
+        cdEl.style.setProperty('--cd', cdv);
+      }
     }
   }
 
@@ -618,7 +624,26 @@ export class GameScreen {
     return c;
   }
 
-  private drawEgg(m: MatchState, p: PlayerState, dtMs: number): void {
+  /** slow machine (frames over ~28 ms for a few seconds): draw at 1× resolution */
+  private slowFrames = 0;
+  private adapt(dtMs: number): void {
+    if (this.dpr <= 1) return;
+    this.slowFrames = dtMs > 28 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 2);
+    if (this.slowFrames > 150 && document.visibilityState === 'visible') {
+      this.dpr = 1;
+      this.bg = null;
+      this.eggKey = '';
+      this.fieldKey = '';
+    }
+  }
+
+  private eggKey = '';
+  private drawEgg(m: MatchState, p: PlayerState, r2: Rates, dtMs: number): void {
+    // nothing moving: keep last frame
+    const idle = this.squash <= 0 && !this.floaters.length && !this.bits.length && !p.gold;
+    const key = `${this.eggCanvas.clientWidth}x${this.eggCanvas.clientHeight}:${r2.noClick}:${this.dpr}`;
+    if (idle && key === this.eggKey) return;
+    this.eggKey = idle ? key : '';
     const { w, h, ctx } = this.fit(this.eggCanvas);
     if (!w || !h) return;
     const dt = Math.min(0.1, dtMs / 1000);
@@ -632,7 +657,6 @@ export class GameScreen {
     const spr = eggSprite(Math.round(r), false);
     const sw = (spr.width / this.dprArt()) * (1 + 0.1 * sq);
     const sh = (spr.height / this.dprArt()) * (1 - 0.1 * sq);
-    const r2 = rates(m, p);
     if (r2.noClick) ctx.globalAlpha = 0.5;
     ctx.drawImage(spr, cx - sw / 2, cy - sh / 2, sw, sh);
     ctx.globalAlpha = 1;

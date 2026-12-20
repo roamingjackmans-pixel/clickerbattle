@@ -56,6 +56,9 @@ input[type=text], input[type=email], input[type=password] { font: inherit; min-h
 .acct { position: fixed; top: 12px; right: 14px; z-index: 5; }
 .version { position: fixed; bottom: 6px; right: 10px; font-size: .75rem; opacity: .6; }
 .howto li { margin: 6px 0; }
+.parade { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 18px; padding-top: 12px; border-top: 2px dashed #0003; }
+.parade img { width: 7.5%; max-width: 52px; height: auto; }
+body { background: radial-gradient(circle at 50% 30%, #6fd3de 0, #3fb6c4 60%, #2a8f9c 100%); }
 
 /* ---------- match */
 #match { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr; }

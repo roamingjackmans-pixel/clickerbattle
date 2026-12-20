@@ -18,6 +18,12 @@
   45 s of eggs/s) + 13), Egg Rush (30%: buildings ×3 for 30 s), Bill Frenzy (15%: clicks ×15 for 10 s), Building Boom
   (10%: your most numerous building +5% per one owned for 30 s). Golden power/duration upgrades scale these.
 
+## The screen
+Left: your egg, buffs and hits, and the eight powers. Middle: the race bar (log scale) with each side's estimated
+time to finish at its current eggs/s, your rival's buildings, buffs and hits, your platypus field, and the log. Right:
+upgrades (hover for exactly what they do) and buildings (×1, ×10, ×100 or Max; Shift+click buys Max). The next Shift
+is announced 30 s ahead with a toast and a chip in the top bar.
+
 ## Upgrades: ten paths (124 upgrades, all data in `src/data/upgrades.ts`)
 | Path | What it does |
 | :- | :- |
