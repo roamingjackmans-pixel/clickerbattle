@@ -40,7 +40,7 @@ export interface Rates {
 /** every effect working on this player right now (upgrades, Laws, the Shift) */
 export function effectsOf(m: MatchState, p: PlayerState, extra?: Effect[]): Effect[] {
   const fx: Effect[] = [];
-  for (const i of p.ups) fx.push(...UPGRADES[i]!.fx);
+  for (const i of p.ups) fx.push(...(UPGRADES[i]?.fx ?? []));
   for (const id of m.laws) fx.push(...(LAW_INDEX[id]?.fx ?? []));
   if (m.shift) fx.push(...(SHIFT_INDEX[m.shift]?.fx ?? []));
   if (extra) fx.push(...extra);

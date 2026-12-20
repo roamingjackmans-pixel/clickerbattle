@@ -6,6 +6,7 @@ import { LAW_INDEX, SHIFT_INDEX } from '../data/modifiers';
 import { HEIST_EPS_SECS, HEIST_PCT, POWER_INDEX } from '../data/powers';
 import { UPGRADES } from '../data/upgrades';
 import { buildingCost, maxAffordable, meets, powerCost, rates, upgradeCost } from './econ';
+import { fmt } from './format';
 import { rand } from './rng';
 import type { MatchState, PlayerState } from './state';
 
@@ -184,7 +185,7 @@ function claimGold(m: MatchState, pi: number, events?: Event[]): void {
   if (kind === 0) {
     const got = Math.min(p.bank * BAL.luckyBankPct, r.eps * BAL.luckyEpsSecs) * r.goldPow + 13;
     gain(p, got);
-    text = `Lucky! +${Math.round(got)}`;
+    text = `Lucky! +${fmt(got, 'short')}`;
     events?.push({ p: pi, kind: 'gold', text: 'Lucky!', n: got });
   } else if (kind === 1) {
     p.buffs.push({ kind: 'rush', until: m.t + BAL.rushMs * r.goldDur, x: BAL.rushX * r.goldPow });
@@ -249,7 +250,7 @@ function usePower(m: MatchState, pi: number, id: string, events?: Event[]): bool
     const amt = Math.max(0, Math.min(tp.bank * HEIST_PCT, tp.eps * HEIST_EPS_SECS) * tr.armor);
     tp.bank -= amt;
     gain(p, amt);
-    log(m, pi, `${p.name} stole ${Math.round(amt)} eggs from ${tp.name}!`);
+    log(m, pi, `${p.name} stole ${fmt(amt, 'short')} eggs from ${tp.name}!`);
     events?.push({ p: ti, kind: 'hit', id, n: amt });
     events?.push({ p: pi, kind: 'power', id, n: amt });
     checkFinish(m, events);
