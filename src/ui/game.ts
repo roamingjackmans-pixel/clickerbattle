@@ -395,7 +395,11 @@ export class GameScreen {
     const pos = (n: number): number => Math.max(0, Math.min(1, Math.log10(Math.max(1, n)) / Math.log10(m.target)));
     this.q.get('fillMe')!.style.width = `${(pos(p.made) * 100).toFixed(2)}%`;
     this.q.get('fillRival')!.style.width = `${(pos(o.made) * 100).toFixed(2)}%`;
-    const eta = (q: PlayerState): string => (q.eps > 0 && m.phase === 'play' ? ` · ~${fmtTime(((m.target - q.made) / q.eps) * 1000)} to go` : '');
+    // time to the finish at today's eggs/s: only shown once it is under an hour (earlier it means nothing)
+    const eta = (q: PlayerState): string => {
+      const ms = q.eps > 0 && m.phase === 'play' ? ((m.target - q.made) / q.eps) * 1000 : Infinity;
+      return ms < 3_600_000 ? ` · ~${fmtTime(ms)} to go` : '';
+    };
     this.set(this.q.get('raceMe')!, `You: ${fmt(p.made, 'short')}${eta(p)}`);
     this.set(this.q.get('raceRival')!, `${o.name}: ${fmt(o.made, 'short')}${eta(o)}`);
   }

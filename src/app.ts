@@ -604,6 +604,8 @@ export class App {
           s.intent({ k: 'forfeit' } as Intent);
           if (s.kind === 'host') (s as HostSession).send(performance.now());
           if (s.kind === 'local') this.record(s.view());
+          // a guest who gives up leaves before the host's last state arrives: count the loss here
+          if (s.kind === 'guest') this.record({ ...s.view(), phase: 'over', winner: 1 - s.me });
           if (s.kind !== 'host') this.backToMenu();
         } }, 'Give up'),
         el('button', { class: 'btn', onclick: () => this.closeShade() }, 'Keep racing'),
