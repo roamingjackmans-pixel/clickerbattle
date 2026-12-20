@@ -4,7 +4,9 @@
   "version": "1.0.0",
   "description": "Clicker Battle: a 1v1 egg-clicking race to one trillion during the platypus uprising. Laws and Shifts change the best route every round; sabotage your rival with spur powers.",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:client": "vite",
@@ -13,7 +15,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "balance": "vitest run --config vitest.sim.config.ts"
+    "balance": "vitest run --config vitest.sim.config.ts",
+    "paths": "vitest run --config vitest.paths.config.ts && node scripts/paths-report.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",

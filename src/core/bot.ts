@@ -39,6 +39,10 @@ export interface Brain {
   goldAt: number;
   /** a favoured path (sims use it to test that every path reaches the finish) */
   style: Path | null;
+  /** sims: only buy upgrades from these paths (null = any) */
+  only?: Path[] | null;
+  /** sims: a custom player profile instead of the level's */
+  skill?: BotSkill;
   /** turn powers off (path sims) */
   peaceful: boolean;
 }
@@ -71,7 +75,7 @@ function indirectValue(fx: Effect[], income: number, style: Path | null): number
 /** every step: click, chase golden eggs, and now and then buy something or use a power */
 export function botStep(m: MatchState, pi: number, brain: Brain, dt: number, events?: Event[]): void {
   if (m.phase !== 'play') return;
-  const sk = SKILL[brain.level];
+  const sk = brain.skill ?? SKILL[brain.level];
   const p = m.players[pi]!;
   // clicking
   brain.clickAcc += (sk.cps * dt) / 1000;
@@ -121,6 +125,7 @@ function think(m: MatchState, pi: number, brain: Brain, sk: BotSkill, events?: E
   }
   for (const i of availableUpgrades(p)) {
     const u = UPGRADES[i]!;
+    if (brain.only && !brain.only.includes(u.path)) continue;
     const cost = upgradeCost(r, i);
     if (cost > p.bank * 20 + income * 600) continue;
     let d = incomeWith(u.fx) - base + indirectValue(u.fx, income, brain.style);

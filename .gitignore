@@ -12,3 +12,4 @@ node_modules
 /research/
 /art-samples/
 .claude/launch.json
+/tests/paths/out/

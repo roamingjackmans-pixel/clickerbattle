@@ -36,6 +36,9 @@ npm run test:e2e
 ```powershell
 npm run balance
 ```
+```powershell
+npm run paths   # every path and pair of paths, average vs skilled player -> docs/balance/paths.md (~2 min)
+```
 `npm run dev` starts Shoallhell's server on :3031 when `..\Shoallhell` exists, and Vite on :5198 (preview :4198).
 
 ## Dev flags and handle
