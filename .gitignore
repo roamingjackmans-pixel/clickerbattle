@@ -1,0 +1,14 @@
+node_modules
+/dist
+/test-results
+/playwright-report
+.env
+*.tmp
+.claude/worktrees
+.claude/settings.local.json
+
+# private notes: kept on this machine only, never published
+/BRIEF.md
+/research/
+/art-samples/
+.claude/launch.json
