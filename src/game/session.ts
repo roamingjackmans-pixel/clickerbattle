@@ -16,7 +16,31 @@ export interface Wire {
 }
 
 export type HostMsg = { k: 'state'; m: MatchState; ack: number; ev: Event[] } | { k: 'bye'; reason: string };
-export type GuestMsg = { k: 'in'; seq: number; it: Intent };
+export type GuestMsg = { k: 'in'; seq: number; it: Intent; s?: number };
+
+const INTENTS = new Set(['click', 'buy', 'up', 'gold', 'power', 'forfeit']);
+/** a guest intent as it may arrive off the wire: anything malformed becomes null */
+export function cleanIntent(raw: unknown): Intent | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const it = raw as Record<string, unknown>;
+  const k = it.k;
+  if (typeof k !== 'string' || !INTENTS.has(k)) return null;
+  const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  switch (k) {
+    case 'click':
+      return { k, n: Math.max(0, Math.min(BAL.maxCps, Math.floor(num(it.n)))) };
+    case 'buy':
+      return { k, b: Math.floor(num(it.b)), n: num(it.n) < 0 ? -1 : Math.max(1, Math.min(1000, Math.floor(num(it.n)))) };
+    case 'up':
+      return { k, i: Math.floor(num(it.i)) };
+    case 'gold':
+      return { k, id: Math.floor(num(it.id)) };
+    case 'power':
+      return typeof it.id === 'string' ? { k, id: it.id.slice(0, 20) } : null;
+    default:
+      return { k: 'forfeit' };
+  }
+}
 
 export interface Session {
   readonly me: number;
@@ -30,7 +54,8 @@ export interface Session {
   dispose(): void;
 }
 
-const MAX_CATCHUP = 50;
+/** at most this many steps in one go (a hidden tab is driven by a slower timer, so allow a minute) */
+const MAX_CATCHUP = 600;
 
 /** steps the match in fixed steps from real time; bots play their seats */
 class Runner {
@@ -42,6 +67,11 @@ class Runner {
     seedOffset = 0,
   ) {
     this.brains = m.players.map((p, i) => (p.bot ? newBrain(p.bot, m.seed + 101 * (i + 1) + seedOffset) : null));
+  }
+  /** time stands still (host offline): forget the gap */
+  hold(now: number): void {
+    this.last = now;
+    this.acc = 0;
   }
   advance(now: number, ev: Event[]): void {
     if (this.last < 0) this.last = now;
@@ -95,10 +125,13 @@ export class HostSession implements Session {
   private lastSend = 0;
   private guestAck = 0;
   private outbox: Event[] = [];
+  private sentOver = false;
   constructor(
     public m: MatchState,
     private wire: Wire,
     private sendEveryMs = 200,
+    /** is the relay up? While it is down the race holds still for both players */
+    private online: () => boolean = () => true,
   ) {
     this.run = new Runner(m);
   }
@@ -106,16 +139,21 @@ export class HostSession implements Session {
     return this.m;
   }
   intent(it: Intent): void {
+    if (!this.online() && it.k !== 'forfeit') return;
     const ev: Event[] = [];
     apply(this.m, 0, it, ev);
     this.route(ev);
   }
   /** an intent from the guest (seat 1) */
   guest(msg: GuestMsg): void {
-    if (!msg || msg.k !== 'in') return;
-    if (msg.seq > this.guestAck) this.guestAck = msg.seq;
+    if (!msg || typeof msg !== 'object' || msg.k !== 'in') return;
+    // an intent meant for an earlier match (sent just before a rematch) is dropped
+    if (msg.s !== undefined && msg.s !== this.m.seed) return;
+    const it = cleanIntent(msg.it);
+    if (!it) return;
+    if (typeof msg.seq === 'number' && msg.seq > this.guestAck) this.guestAck = msg.seq;
     const ev: Event[] = [];
-    apply(this.m, 1, msg.it, ev);
+    apply(this.m, 1, it, ev);
     this.route(ev);
   }
   /** the guest's seat goes to a bot (they dropped) or back to them */
@@ -129,10 +167,19 @@ export class HostSession implements Session {
     for (const e of ev) if (e.p !== 0 && e.kind !== 'click') this.outbox.push(e);
   }
   frame(now: number): void {
+    if (!this.online()) {
+      this.run.hold(now);
+      return;
+    }
     const ev: Event[] = [];
     this.run.advance(now, ev);
     this.route(ev);
-    if (now - this.lastSend >= this.sendEveryMs || this.m.phase === 'over') this.send(now);
+    const over = this.m.phase === 'over';
+    if (over && this.sentOver) return;
+    if (now - this.lastSend >= this.sendEveryMs || over) {
+      this.send(now);
+      if (over) this.sentOver = true;
+    }
   }
   send(now = 0): void {
     this.lastSend = now;
@@ -184,16 +231,17 @@ export class GuestSession implements Session {
       if (this.m.phase === 'play' && !rates(this.m, p).noClick) this.onEvents?.([{ p: 1, kind: 'click', n: p.perClick * it.n }]);
       return;
     }
-    this.wire.sendHost({ k: 'in', seq: ++this.seq, it } satisfies GuestMsg);
+    this.wire.sendHost({ k: 'in', seq: ++this.seq, it, s: this.m.seed } satisfies GuestMsg);
   }
   private flush(now: number): void {
+    if (this.m.phase !== 'play') this.clickBuf = 0;
     if (!this.clickBuf) return;
     const n = this.clickBuf;
     this.clickBuf = 0;
     this.lastFlush = now;
     const seq = ++this.seq;
     this.pending.push({ seq, n });
-    this.wire.sendHost({ k: 'in', seq, it: { k: 'click', n } } satisfies GuestMsg);
+    this.wire.sendHost({ k: 'in', seq, it: { k: 'click', n }, s: this.m.seed } satisfies GuestMsg);
   }
   frame(now: number): void {
     if (now - this.lastFlush >= 100) this.flush(now);
@@ -208,7 +256,7 @@ export class GuestSession implements Session {
     const me = v.players[1];
     let clicks = this.clickBuf;
     for (const q of this.pending) clicks += q.n;
-    const extra = Math.min(clicks, BAL.maxCps * 2) * me.perClick;
+    const extra = this.m.phase === 'play' ? Math.min(clicks, BAL.maxCps * 2) * me.perClick : 0;
     me.bank += extra;
     me.made += extra;
     this.shown = v;

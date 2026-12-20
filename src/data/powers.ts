@@ -31,4 +31,5 @@ export const HEIST_PCT = 0.08;
 export const HEIST_EPS_SECS = 90;
 export const HIKE_X = 1.5;
 export const SLOW_X = 0.5;
-export const POWER_INDEX: Record<string, PowerDef> = Object.fromEntries(POWERS.map((p) => [p.id, p]));
+/** no prototype: an id like "constructor" must never resolve (guests send ids over the relay) */
+export const POWER_INDEX: Record<string, PowerDef | undefined> = Object.assign(Object.create(null) as object, Object.fromEntries(POWERS.map((p) => [p.id, p])));

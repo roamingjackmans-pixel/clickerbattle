@@ -161,3 +161,15 @@ describe('whole matches', () => {
     }
   }, 60_000);
 });
+
+describe('hostile input', () => {
+  it('a power id that names an Object property does nothing', () => {
+    const m = fresh([]);
+    m.t = BAL.countdownMs + BAL.powersLockMs;
+    const p = m.players[1];
+    p.bank = p.made = 50;
+    for (const id of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) expect(apply(m, 1, { k: 'power', id })).toBe(false);
+    expect(p.bank).toBe(50);
+    expect(apply(m, 1, { k: 'buy', b: 11, n: 100 })).toBe(false);
+  });
+});

@@ -55,5 +55,5 @@ export const SHIFTS: ModDef[] = [
   { id: 'old-and-new', name: 'Old Meets New', group: 'syn', flavor: 'Synergy and nana bonuses ×1.5; Flippers ×2.', fx: [{ k: 'synMul', x: 1.5 }, { k: 'bMul', b: 0, x: 2 }] },
 ];
 
-export const LAW_INDEX: Record<string, ModDef> = Object.fromEntries(LAWS.map((m) => [m.id, m]));
-export const SHIFT_INDEX: Record<string, ModDef> = Object.fromEntries(SHIFTS.map((m) => [m.id, m]));
+export const LAW_INDEX: Record<string, ModDef | undefined> = Object.assign(Object.create(null) as object, Object.fromEntries(LAWS.map((m) => [m.id, m])));
+export const SHIFT_INDEX: Record<string, ModDef | undefined> = Object.assign(Object.create(null) as object, Object.fromEntries(SHIFTS.map((m) => [m.id, m])));

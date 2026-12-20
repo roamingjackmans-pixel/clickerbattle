@@ -269,5 +269,6 @@ export function buildingVisible(p: PlayerState, b: number): boolean {
 export function powerCost(m: MatchState, p: PlayerState, r: Rates, id: string): number {
   const d = POWER_INDEX[id];
   if (!d) return Infinity;
-  return Math.ceil(Math.max(100, p.made * d.costPct * r.powCost));
+  const c = Math.ceil(Math.max(100, p.made * d.costPct * r.powCost));
+  return Number.isFinite(c) ? c : Infinity;
 }

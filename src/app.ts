@@ -59,9 +59,14 @@ export class App {
     this.renderAcct();
     if (getToken()) void this.sync.pull().then(() => this.openLink());
     window.addEventListener('pagehide', () => void this.sync.push(true));
-    if (params.has('play')) this.startLocal((params.get('bot') as BotLevel) || this.profile.settings.botLevel);
+    const lv = params.get('bot');
+    if (params.has('play')) this.startLocal(lv === 'easy' || lv === 'normal' || lv === 'hard' ? lv : this.profile.settings.botLevel);
     else this.title();
     this.loop(performance.now());
+    setInterval(() => {
+      const s = this.session;
+      if (document.hidden && s && s.kind !== 'guest') s.frame(performance.now());
+    }, 250);
   }
 
   // ------------------------------------------------------------------ helpers
@@ -114,6 +119,7 @@ export class App {
 
   title(note = ''): void {
     this.endMatch();
+    this.closeShade();
     const b = (label: string, fn: () => void, cls = 'btn'): HTMLElement => el('button', { class: cls, onclick: fn }, label);
     this.show(
       el('div', { class: 'screen' }, [
@@ -347,7 +353,11 @@ export class App {
       el('div', { class: 'menu' }, [
         el('b', {}, `${inv.fromName} challenges you to Clicker Battle!`),
         el('div', { class: 'row' }, [
-          el('button', { class: 'btn', onclick: () => (box.remove(), void this.joinRoom(inv.code)) }, 'Join'),
+          el('button', { class: 'btn', onclick: () => {
+            box.remove();
+            if (this.session) return this.game?.toast('Finish or leave this race first.');
+            void this.joinRoom(inv.code);
+          } }, 'Join'),
           el('button', { class: 'btn alt', onclick: () => box.remove() }, 'Not now'),
         ]),
       ]),
@@ -486,7 +496,7 @@ export class App {
     }
     const me = l.members.find((p) => p.userId === l.myId);
     const m = newMatch({ seed: hashSeed(`${l.code}:${Date.now()}`), names: [me?.name ?? this.myName(), guest.name], bots: [null, null], laws: this.urlLaws() });
-    const hs = new HostSession(m, l);
+    const hs = new HostSession(m, l, 200, () => l.connected);
     this.mode = { kind: 'host' };
     this.begin(hs);
     hs.send(performance.now());
@@ -494,13 +504,17 @@ export class App {
 
   private fromHost(msg: HostMsg): void {
     const l = this.link;
-    if (!l || !msg) return;
+    // messages still in flight after we left the room are ignored
+    if (!l || !msg || !l.code || l.isHost) return;
     if (msg.k === 'bye') {
       this.title(msg.reason);
       return;
     }
     const now = performance.now();
     const cur = this.session instanceof GuestSession ? this.session : null;
+    if (!msg.m || typeof msg.m !== 'object') return;
+    // a finished match only matters to the screen that is showing it
+    if (!cur && msg.m.phase === 'over') return;
     if (!cur || cur.m.seed !== msg.m.seed) {
       const gs = new GuestSession(msg.m, l, now);
       this.mode = { kind: 'guest' };
@@ -557,13 +571,15 @@ export class App {
 
   startLocal(level: BotLevel): void {
     const names = BOT_NAMES[level];
-    const seed = params.has('seed') ? Number(params.get('seed')) : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+    const want = Number(params.get('seed'));
+    const seed = params.has('seed') && Number.isFinite(want) ? Math.abs(Math.floor(want)) : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
     const m = newMatch({ seed, names: [this.myName(), names[seed % names.length]!], bots: [null, level], laws: this.urlLaws() });
     this.mode = { kind: 'local', level };
     this.begin(new LocalSession(m, 0));
   }
 
   private begin(s: Session): void {
+    document.querySelectorAll('.invite').forEach((e) => e.remove());
     this.endMatch(false);
     this.closeShade();
     this.screen?.remove();

@@ -34,6 +34,10 @@ test('menu → race the computer: click, buy, upgrade, power, finish', async ({ 
   await expect(page.getByText('You win! One trillion eggs!')).toBeVisible();
   await page.getByRole('button', { name: 'Menu' }).last().click();
   await expect(page.getByRole('button', { name: 'Play vs Computer' })).toBeVisible();
+  // the results dialog is gone and the menu can be clicked
+  await expect(page.locator('.shade')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Play vs Computer' }).click();
+  await expect(page.getByRole('button', { name: 'Start the race' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

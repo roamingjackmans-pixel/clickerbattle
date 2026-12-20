@@ -67,3 +67,27 @@ describe('online sync under lag', () => {
     expect(guest!.view().players[1].owned[0]).toBe(1);
   });
 });
+
+describe('host safety', () => {
+  it('drops malformed or stale guest messages and sends the final state once', async () => {
+    const { cleanIntent } = await import('../../src/game/session');
+    expect(cleanIntent(undefined)).toBe(null);
+    expect(cleanIntent({ k: 'nope' })).toBe(null);
+    expect(cleanIntent({ k: 'click', n: 1e9 })).toEqual({ k: 'click', n: BAL.maxCps });
+    expect(cleanIntent({ k: 'power', id: 5 })).toBe(null);
+    const sent: unknown[] = [];
+    const m = newMatch({ seed: 77, names: ['H', 'G'], bots: [null, null], laws: ['peace-accord'] });
+    const host = new HostSession(m, { sendAll: (x) => sent.push(x), sendHost: () => undefined }, 200);
+    host.frame(0);
+    host.frame(BAL.countdownMs + 100);
+    expect(() => host.guest({ k: 'in', seq: 1, it: undefined as never })).not.toThrow();
+    host.guest({ k: 'in', seq: 2, it: { k: 'click', n: 3 }, s: 12345 });
+    expect(m.players[1].clicks).toBe(0);
+    host.guest({ k: 'in', seq: 3, it: { k: 'click', n: 3 }, s: 77 });
+    expect(m.players[1].clicks).toBe(3);
+    host.intent({ k: 'forfeit' });
+    const before = sent.length;
+    for (let t = 0; t < 10; t++) host.frame(BAL.countdownMs + 200 + t * 16);
+    expect(sent.length - before).toBe(1);
+  });
+});

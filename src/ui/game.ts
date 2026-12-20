@@ -165,7 +165,7 @@ export class GameScreen {
   };
 
   private onKey = (e: KeyboardEvent): void => {
-    if (this.disposed || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.disposed || e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.shade')) return;
     const t = e.target as HTMLElement;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
     const d = POWERS.find((p) => p.key === e.key);
