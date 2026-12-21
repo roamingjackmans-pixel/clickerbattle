@@ -4,6 +4,8 @@ import { BUILDINGS, NB } from '../data/buildings';
 import type { Effect } from '../data/effects';
 import { LAW_INDEX, SHIFT_INDEX } from '../data/modifiers';
 import { HIKE_X, POWER_INDEX, SLOW_X } from '../data/powers';
+import { NPT, PACT_TIERS, pactCombo, pactTier } from '../data/pacts';
+import { NS } from '../data/strategies';
 import { UPGRADES, type Req } from '../data/upgrades';
 import type { MatchState, PlayerState } from './state';
 
@@ -27,6 +29,13 @@ export interface Rates {
   interestRate: number;
   interestCap: number;
   powCost: number;
+  /** upgrade price multiplier per strategy */
+  stratCost: number[];
+  pactCost: number;
+  pactPow: number;
+  pactKeep: boolean;
+  /** the strategies this player has bought upgrades from (bit mask) */
+  used: number;
   powCd: number;
   powDur: number;
   armor: number;
@@ -37,18 +46,73 @@ export interface Rates {
   fog: boolean;
 }
 
-/** every effect working on this player right now (upgrades, Laws, the Shift) */
-export function effectsOf(m: MatchState, p: PlayerState, extra?: Effect[]): Effect[] {
+/** the strategies a player has bought upgrades from, as a bit mask (strategies.ts) */
+export function usedMask(ups: readonly number[]): number {
+  let mask = 0;
+  for (const i of ups) {
+    const u = UPGRADES[i];
+    if (u && u.strat >= 0) mask |= 1 << u.strat;
+  }
+  return mask;
+}
+
+/** do the Laws or the Shift keep Pacts from breaking? */
+export function pactsKept(m: MatchState): boolean {
+  const has = (fx: Effect[] | undefined): boolean => !!fx?.some((e) => e.k === 'pactKeep');
+  return m.laws.some((id) => has(LAW_INDEX[id]?.fx)) || (!!m.shift && has(SHIFT_INDEX[m.shift]?.fx));
+}
+
+/** does Pact tier k (owned) work for a player who has bought from these strategies? */
+export function pactHolds(m: MatchState, k: number, used: number, kept = pactsKept(m)): boolean {
+  const combo = m.pacts[pactCombo(k)];
+  if (combo === undefined) return false;
+  return kept || (used & ~combo) === 0;
+}
+
+/** bits set in a mask */
+export function popcount(mask: number): number {
+  let n = 0;
+  for (let v = mask; v; v &= v - 1) n++;
+  return n;
+}
+
+/** what Pact tier k pays (all buildings ×this) to a player using these strategies: its full bonus when they use
+ *  every strategy it spans, less the fewer they use (the share of its strategies, squared), nothing once it breaks */
+export function pactX(m: MatchState, k: number, used: number, kept = pactsKept(m)): number {
+  if (!pactHolds(m, k, used, kept)) return 1;
+  const combo = m.pacts[pactCombo(k)]!;
+  const d = PACT_TIERS[pactTier(k)];
+  if (!d) return 1;
+  const share = popcount(used & combo) / Math.max(1, popcount(combo));
+  return 1 + (d.x - 1) * share ** BAL.pactShareExp;
+}
+
+/** every effect working on this player right now (upgrades, Pacts that hold, Laws, the Shift) */
+export function effectsOf(m: MatchState, p: PlayerState, extra?: Effect[], used = usedMask(p.ups)): Effect[] {
   const fx: Effect[] = [];
   for (const i of p.ups) fx.push(...(UPGRADES[i]?.fx ?? []));
+  if (p.pacts.length) {
+    const kept = pactsKept(m);
+    for (const k of p.pacts) {
+      const x = pactX(m, k, used, kept);
+      if (x > 1) fx.push({ k: 'pact', x });
+    }
+  }
   for (const id of m.laws) fx.push(...(LAW_INDEX[id]?.fx ?? []));
   if (m.shift) fx.push(...(SHIFT_INDEX[m.shift]?.fx ?? []));
   if (extra) fx.push(...extra);
   return fx;
 }
 
-export function rates(m: MatchState, p: PlayerState, extra?: Effect[], owned: number[] = p.owned): Rates {
-  const fx = effectsOf(m, p, extra);
+export function rates(m: MatchState, p: PlayerState, extra?: Effect[], owned: number[] = p.owned, used = usedMask(p.ups)): Rates {
+  const fx = effectsOf(m, p, extra, used);
+  let nUsed = 0;
+  for (let s = 0; s < NS; s++) if (used & (1 << s)) nUsed++;
+  const stratCost = new Array<number>(NS).fill(1);
+  const pactXs: number[] = [];
+  let pactPow = 1;
+  let pactCost = 1;
+  let pactKeep = false;
   const bMul = new Array<number>(NB).fill(1);
   const syn = new Array<number>(NB).fill(0);
   const costMul = new Array<number>(NB).fill(1);
@@ -146,8 +210,30 @@ export function rates(m: MatchState, p: PlayerState, extra?: Effect[], owned: nu
       case 'noGold':
         noGold = true;
         break;
+      case 'pact':
+        pactXs.push(e.x);
+        break;
+      case 'pactPow':
+        pactPow *= e.x;
+        break;
+      case 'pactCost':
+        pactCost *= e.x;
+        break;
+      case 'pactKeep':
+        pactKeep = true;
+        break;
+      case 'stratCost':
+        if (e.s >= 0 && e.s < NS) stratCost[e.s] = stratCost[e.s]! * e.x;
+        break;
+      case 'focus':
+        if (nUsed <= e.max) allMul *= e.x;
+        break;
+      case 'wide':
+        allMul *= e.x ** nUsed;
+        break;
     }
   }
+  for (const x of pactXs) allMul *= 1 + (x - 1) * pactPow;
   // buffs and hits
   let rush = 1;
   let frenzy = 1;
@@ -183,7 +269,8 @@ export function rates(m: MatchState, p: PlayerState, extra?: Effect[], owned: nu
     eps += each[b]! * owned[b]!;
   }
   const interest = interestRate > 0 ? Math.min(p.bank * interestRate, eps * interestCap) : 0;
-  const perClick = ((BAL.clickBase + clickAdd + fingerBonus) * clickMul + clickEps * eps) * frenzy;
+  // the flipper bonus on clicks is building output, so it runs at the game's speed like the buildings do
+  const perClick = ((BAL.clickBase + clickAdd + fingerBonus * BAL.speed) * clickMul + clickEps * eps) * frenzy;
   return {
     eps,
     interest,
@@ -201,6 +288,11 @@ export function rates(m: MatchState, p: PlayerState, extra?: Effect[], owned: nu
     interestRate,
     interestCap,
     powCost,
+    stratCost,
+    pactCost,
+    pactPow,
+    pactKeep,
+    used,
     powCd,
     powDur,
     armor,
@@ -232,7 +324,53 @@ export function maxAffordable(r: Rates, b: number, owned: number, bank: number, 
 }
 
 export function upgradeCost(r: Rates, i: number): number {
-  return Math.ceil(UPGRADES[i]!.cost * r.upCostMul);
+  const u = UPGRADES[i]!;
+  return Math.ceil(u.cost * r.upCostMul * (u.strat >= 0 ? (r.stratCost[u.strat] ?? 1) : 1));
+}
+
+export function pactCost(r: Rates, k: number): number {
+  return Math.ceil((PACT_TIERS[pactTier(k)]?.cost ?? Infinity) * r.pactCost);
+}
+
+/** Pact tiers this player can see in the store: the Pact spans every strategy they use (at least one), and they
+ *  have laid a share of the price. One tier of each Pact at a time, in order; cheapest first. */
+export function availablePacts(m: MatchState, p: PlayerState, used = usedMask(p.ups)): number[] {
+  const out: number[] = [];
+  if (!used) return out;
+  for (let c = 0; c < m.pacts.length; c++) {
+    const combo = m.pacts[c]!;
+    if ((used & ~combo) !== 0) continue;
+    for (let t = 0; t < NPT; t++) {
+      const k = c * NPT + t;
+      if (p.pacts.includes(k)) continue;
+      if (p.made >= PACT_TIERS[t]!.cost * BAL.pactShowAt) out.push(k);
+      break;
+    }
+  }
+  out.sort((a, b) => PACT_TIERS[pactTier(a)]!.cost - PACT_TIERS[pactTier(b)]!.cost);
+  return out;
+}
+
+/** buying upgrade i: how many owned Pacts it breaks, and how many dealt Pacts it closes to you */
+export function pactImpact(m: MatchState, p: PlayerState, i: number): { breaks: number; closes: number } {
+  const used = usedMask(p.ups);
+  const u = UPGRADES[i];
+  if (!u || u.strat < 0) return { breaks: 0, closes: 0 };
+  const after = used | (1 << u.strat);
+  if (after === used) return { breaks: 0, closes: 0 };
+  const kept = pactsKept(m);
+  let breaks = 0;
+  if (!kept) for (const k of p.pacts) if (pactHolds(m, k, used, false) && !pactHolds(m, k, after, false)) breaks++;
+  let closes = 0;
+  for (const combo of m.pacts) if ((used & ~combo) === 0 && (after & ~combo) !== 0) closes++;
+  return { breaks, closes };
+}
+
+/** how many of the dealt Pacts are still open to a player who uses these strategies */
+export function openPacts(m: MatchState, used: number): number {
+  let n = 0;
+  for (const combo of m.pacts) if ((used & ~combo) === 0) n++;
+  return n;
 }
 
 export function totalOwned(p: PlayerState): number {

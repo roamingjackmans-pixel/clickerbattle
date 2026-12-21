@@ -5,14 +5,14 @@ export const BAL = {
   /** the finish line: total eggs laid this match */
   target: 1e12,
   /** global speed knob: every building's output is multiplied by this (calibrated by the pace sim) */
-  speed: 0.64,
+  speed: 0.27,
   /** fixed simulation step */
   stepMs: 100,
   /** countdown before eggs can be clicked */
   countdownMs: 3000,
 
   /** building price growth per one owned */
-  costGrowth: 1.15,
+  costGrowth: 1.17,
   /** eggs per click before upgrades */
   clickBase: 1,
   /** most clicks a player can land in one second (stops autoclickers deciding matches) */
@@ -23,7 +23,17 @@ export const BAL = {
   /** the next Shift is shown this long before it arrives */
   shiftWarnMs: 30_000,
   /** Laws (whole-match modifiers) per match */
-  laws: 2,
+  laws: 3,
+
+  // ---- Pacts (pacts.ts): dealt per match
+  /** how many Pacts each match deals */
+  pactCombos: 6,
+  /** how many strategies each Pact spans */
+  pactSize: 4,
+  /** a Pact pays (its bonus) × (share of its strategies you use) ^ this: using all four pays in full */
+  pactShareExp: 1,
+  /** a Pact tier shows once you have laid this share of its price */
+  pactShowAt: 0.25,
 
   // ---- golden eggs
   goldMinMs: 45_000,
@@ -60,3 +70,7 @@ export const BAL = {
 export const TIER_AT = [1, 5, 20, 40, 70] as const;
 export const TIER_COST = [10, 50, 600, 8_000, 120_000] as const;
 export const TIER_NAMES = ['Polished', 'Turbo', 'Legendary', 'Mythic', 'Cosmic'] as const;
+
+/** Pact ladder: price and the all-buildings multiplier of each tier (in full when you use all its strategies) */
+export const PACT_COST = [2_000, 50_000, 1_000_000, 20_000_000, 400_000_000, 5_000_000_000, 40_000_000_000, 150_000_000_000] as const;
+export const PACT_X = [1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 2, 2.2] as const;

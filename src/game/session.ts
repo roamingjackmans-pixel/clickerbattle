@@ -18,7 +18,7 @@ export interface Wire {
 export type HostMsg = { k: 'state'; m: MatchState; ack: number; ev: Event[] } | { k: 'bye'; reason: string };
 export type GuestMsg = { k: 'in'; seq: number; it: Intent; s?: number };
 
-const INTENTS = new Set(['click', 'buy', 'up', 'gold', 'power', 'forfeit']);
+const INTENTS = new Set(['click', 'buy', 'up', 'pact', 'gold', 'power', 'forfeit']);
 /** a guest intent as it may arrive off the wire: anything malformed becomes null */
 export function cleanIntent(raw: unknown): Intent | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -32,6 +32,7 @@ export function cleanIntent(raw: unknown): Intent | null {
     case 'buy':
       return { k, b: Math.floor(num(it.b)), n: num(it.n) < 0 ? -1 : Math.max(1, Math.min(1000, Math.floor(num(it.n)))) };
     case 'up':
+    case 'pact':
       return { k, i: Math.floor(num(it.i)) };
     case 'gold':
       return { k, id: Math.floor(num(it.id)) };

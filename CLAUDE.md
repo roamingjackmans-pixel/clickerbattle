@@ -1,9 +1,10 @@
 # CLAUDE.md — Clicker Battle
 
-A 1v1 Cookie-Clicker-style race during a platypus uprising: click a giant egg, buy 12 platypus buildings and 120+
-upgrades, first to lay one trillion eggs wins (~30 min). Two Laws per match and a new Shift every 5 minutes change
-the best route; eight sabotage powers cost a share of eggs laid. Desktop browser game: Vite + TypeScript, Canvas 2D for
-the egg and the field, DOM for the store and menus, no framework. Game id `cb`. Live at
+A 1v1 Cookie-Clicker-style race during a platypus uprising: click a giant egg, buy 12 platypus buildings and 130
+upgrades in seven strategies, first to lay one trillion eggs wins (~30 min). Six Pacts per match reward sticking to
+2-4 strategies; three of fifty Laws and a new Shift every 5 minutes change the best route; eight sabotage powers
+cost a share of eggs laid. Desktop browser game: Vite + TypeScript, Canvas 2D for the egg and the field, DOM for the
+store and menus, no framework. Game id `cb`. Live at
 https://josephjackman.com/games/clickerbattle/. Accounts, friends, cloud stats and the 1v1 room relay are the shared
 Shoallhell server (`C:\dev\Shoallhell`, routes `/cb/me`, `/cb/profile`, rooms capped at 2 seats). Rules and numbers:
 `docs/DESIGN.md`. Why: `docs/DECISIONS.md`. Pace: `docs/balance/report.md`.
@@ -16,7 +17,10 @@ Shoallhell server (`C:\dev\Shoallhell`, routes `/cb/me`, `/cb/profile`, rooms ca
 - Content is data (`src/data/*`): upgrades, Laws, Shifts and golden buffs all speak the one `Effect` language
   (`src/data/effects.ts`), read only by `rates()` in `src/core/econ.ts`. Systems never special-case an id.
 - Every tuned number is in `src/data/balance.ts` (plus the data tables). After changing balance run `npm run balance`
-  and keep the median near 30 min and every Law under ~36 min.
+  (median near 30 min, every Law alone under 50) and `npm run paths` (best plans must beat buying everything; refit
+  `PLAN` in `src/core/bot.ts` if they move).
+- Strategy sets are bit masks (bit s = strategy s); shared building upgrades have `strat` -1: never `1 << u.strat`
+  without checking `u.strat >= 0`.
 - Only the host runs the rules (`HostSession` in `src/game/session.ts`). Guests send intents (`Intent` in
   `src/core/sim.ts`); the state crosses the relay whole every 200 ms. New player actions are new intent kinds.
 - Canvas: no `filter`/`shadowBlur`; art is drawn once into cached canvases (`src/render/art.ts`); the field redraws
@@ -37,7 +41,7 @@ npm run test:e2e
 npm run balance
 ```
 ```powershell
-npm run paths   # every path and pair of paths, average vs skilled player -> docs/balance/paths.md (~2 min)
+npm run paths   # every strategy, pair and best plan, average vs skilled player -> docs/balance/paths.md (~1 min)
 ```
 `npm run dev` starts Shoallhell's server on :3031 when `..\Shoallhell` exists, and Vite on :5198 (preview :4198).
 

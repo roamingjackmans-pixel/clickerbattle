@@ -4,8 +4,9 @@ import { BAL } from '../data/balance';
 import { BUILDINGS } from '../data/buildings';
 import { LAW_INDEX, SHIFT_INDEX } from '../data/modifiers';
 import { HEIST_EPS_SECS, HEIST_PCT, POWER_INDEX } from '../data/powers';
+import { PACT_TIERS, pactTier } from '../data/pacts';
 import { UPGRADES } from '../data/upgrades';
-import { buildingCost, maxAffordable, meets, powerCost, rates, upgradeCost } from './econ';
+import { availablePacts, buildingCost, maxAffordable, meets, pactCost, pactImpact, powerCost, rates, upgradeCost } from './econ';
 import { fmt } from './format';
 import { rand } from './rng';
 import type { MatchState, PlayerState } from './state';
@@ -14,6 +15,8 @@ export type Intent =
   | { k: 'click'; n: number }
   | { k: 'buy'; b: number; n: number }
   | { k: 'up'; i: number }
+  /** buy a Pact tier (index into PlayerState.pacts space: combo * NPT + tier) */
+  | { k: 'pact'; i: number }
   | { k: 'gold'; id: number }
   | { k: 'power'; id: string }
   | { k: 'forfeit' };
@@ -21,7 +24,7 @@ export type Intent =
 /** what happened, for sounds, floaters and banners on whichever screen shows it */
 export interface Event {
   p: number;
-  kind: 'click' | 'buy' | 'up' | 'gold' | 'power' | 'hit' | 'blocked' | 'shift' | 'finish' | 'denied';
+  kind: 'click' | 'buy' | 'up' | 'pact' | 'broke' | 'gold' | 'power' | 'hit' | 'blocked' | 'shift' | 'finish' | 'denied';
   text?: string;
   n?: number;
   id?: string;
@@ -156,9 +159,28 @@ export function apply(m: MatchState, pi: number, it: Intent, events?: Event[]): 
       if (!meets(p, u.req)) return false;
       const cost = upgradeCost(r, i);
       if (cost > p.bank) return false;
+      const hit = pactImpact(m, p, i);
       p.bank -= cost;
       p.ups.push(i);
       events?.push({ p: pi, kind: 'up', id: u.id, text: u.name });
+      if (hit.breaks) {
+        log(m, pi, `${p.name} broke ${hit.breaks} Pact${hit.breaks > 1 ? 's' : ''}`);
+        events?.push({ p: pi, kind: 'broke', n: hit.breaks, text: u.name });
+      }
+      return true;
+    }
+    case 'pact': {
+      const k = it.i | 0;
+      const d = PACT_TIERS[pactTier(k)];
+      if (!d || k < 0 || p.pacts.includes(k)) return false;
+      if (r.noBuy) return deny(events, pi, 'Shutters are down!');
+      if (!availablePacts(m, p).includes(k)) return false;
+      const cost = pactCost(r, k);
+      if (cost > p.bank) return false;
+      p.bank -= cost;
+      p.pacts.push(k);
+      log(m, pi, `${p.name} sealed ${d.name}`);
+      events?.push({ p: pi, kind: 'pact', n: k, text: d.name });
       return true;
     }
     case 'gold': {

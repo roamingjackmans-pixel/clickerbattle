@@ -1,7 +1,8 @@
 // Match state: plain JSON only (no Maps, Sets or classes). The host owns it and sends it to the guest whole.
 import { BAL } from '../data/balance';
 import { NB } from '../data/buildings';
-import { LAWS, SHIFTS } from '../data/modifiers';
+import { LAW_INDEX, LAWS, SHIFTS } from '../data/modifiers';
+import { NS } from '../data/strategies';
 import { rand, shuffle } from './rng';
 
 export type BotLevel = 'easy' | 'normal' | 'hard';
@@ -40,6 +41,8 @@ export interface PlayerState {
   owned: number[];
   /** bought upgrades, as indexes into UPGRADES */
   ups: number[];
+  /** Pact tiers bought (index = combo * NPT + tier, see pacts.ts) */
+  pacts: number[];
   golds: number;
   gold: Gold | null;
   nextGold: number;
@@ -74,6 +77,8 @@ export interface MatchState {
   t: number;
   phase: 'countdown' | 'play' | 'over';
   laws: string[];
+  /** the Pacts dealt this match: each a bit mask of the strategies it spans */
+  pacts: number[];
   shift: string | null;
   /** shifts still to come, in order */
   shiftQueue: string[];
@@ -98,6 +103,7 @@ export function newPlayer(name: string, bot: BotLevel | null, rng: number): Play
     clickMade: 0,
     owned: new Array(NB).fill(0),
     ups: [],
+    pacts: [],
     golds: 0,
     gold: null,
     nextGold: 0,
@@ -127,7 +133,7 @@ export interface MatchOptions {
 
 export function newMatch(o: MatchOptions): MatchState {
   const h = { rng: o.seed >>> 0 || 1 };
-  // two Laws from different groups
+  // Laws from different groups
   let laws = o.laws?.filter((id) => LAWS.some((l) => l.id === id)) ?? [];
   if (!laws.length) {
     const pool = shuffle(h, LAWS.slice());
@@ -140,6 +146,7 @@ export function newMatch(o: MatchOptions): MatchState {
     }
   }
   laws = laws.slice(0, BAL.laws);
+  const pacts = dealPacts(h, laws);
   const shiftQueue = shuffle(h, SHIFTS.map((s) => s.id));
   const s1 = Math.floor(rand(h) * 2 ** 31) + 1;
   const s2 = Math.floor(rand(h) * 2 ** 31) + 1;
@@ -149,6 +156,7 @@ export function newMatch(o: MatchOptions): MatchState {
     t: 0,
     phase: 'countdown',
     laws,
+    pacts,
     shift: null,
     shiftQueue,
     nextShiftAt: BAL.countdownMs + BAL.shiftEveryMs,
@@ -165,4 +173,24 @@ export function newMatch(o: MatchOptions): MatchState {
   m.players[0].nextGold = first;
   m.players[1].nextGold = first;
   return m;
+}
+
+/** deals this match's Pacts: distinct random sets of strategies, sized and counted by BAL and the Laws */
+export function dealPacts(h: { rng: number }, laws: string[]): number[] {
+  let combos = BAL.pactCombos;
+  let size = BAL.pactSize;
+  for (const id of laws) {
+    const d = LAW_INDEX[id]?.deal;
+    if (d?.combos) combos += d.combos;
+    if (d?.size) size = d.size;
+  }
+  combos = Math.max(1, combos);
+  size = Math.max(1, Math.min(NS, size));
+  const out: number[] = [];
+  for (let tries = 0; out.length < combos && tries < 500; tries++) {
+    const picks = shuffle(h, Array.from({ length: NS }, (_, i) => i)).slice(0, size);
+    const mask = picks.reduce((a, s) => a | (1 << s), 0);
+    if (!out.includes(mask)) out.push(mask);
+  }
+  return out;
 }

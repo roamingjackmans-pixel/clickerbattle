@@ -7,7 +7,6 @@ import { apply, type Intent } from './core/sim';
 import { newMatch, type BotLevel, type MatchState } from './core/state';
 import { BAL } from './data/balance';
 import { BUILDINGS } from './data/buildings';
-import { describe } from './data/effects';
 import { LAW_INDEX, LAWS, SHIFT_INDEX } from './data/modifiers';
 import { GuestSession, HostSession, LocalSession, type GuestMsg, type HostMsg, type Session } from './game/session';
 import { Api, getToken, type FriendsView } from './net/api';
@@ -178,7 +177,9 @@ export class App {
           el('h2', {}, 'How to play'),
           el('ul', { class: 'howto' }, [
             el('li', {}, 'Click the giant egg to lay eggs. Spend eggs on buildings (they lay eggs for you) and upgrades. First to lay one trillion eggs in all wins (spending never slows you down).'),
-            el('li', {}, 'Each match has two Laws that last the whole race, and every five minutes a new Shift changes things again (you see it coming 30 seconds early). They change which route is fastest: clicking, flippers, nanas, golden eggs, interest, synergies, discounts or the big platypuses.'),
+            el('li', {}, 'Every upgrade belongs to one of seven strategies: Tap Army, Nana Network, Gold Rush, Tycoon, Saboteur, Engineers and Fancy Eggs (building upgrades are shared by all of them). The strip above the upgrades shows which ones you use.'),
+            el('li', {}, 'Each match deals six Pacts, each tied to four strategies. A Pact only shows up while every upgrade you own fits inside its four, and it pays more the more of its four you use. Buy an upgrade from any other strategy and the Pact breaks. Pick 2 to 4 strategies and Pacts will carry you; buy everything and you get none.'),
+            el('li', {}, 'Each match has three Laws (from fifty) that last the whole race, and every five minutes a new Shift changes things again (you see it coming 30 seconds early). Laws can favour a strategy, change how many Pacts there are, or reward staying focused.'),
             el('li', {}, 'Golden eggs pop up now and then: click them fast for Lucky eggs, an Egg Rush, a Bill Frenzy or a Building Boom.'),
             el('li', {}, 'Powers (keys 1–8) sabotage your rival: clamp their bill, shut their shop, jam their powers, mud-slide their buildings, steal eggs, fog their golden eggs, hike their prices, or burrow down to block the next one. They unlock after 90 seconds, cost a share of the eggs you have laid, and share a cooldown.'),
             el('li', {}, 'Hover anything in the store to see exactly what it does. Hold Shift while buying a building to buy as many as you can.'),
@@ -603,7 +604,7 @@ export class App {
   private lawsIntro(m: MatchState): void {
     const laws = m.laws.map((id) => LAW_INDEX[id]).filter((l) => !!l);
     if (!laws.length) return;
-    this.game?.banner(`Laws: ${laws.map((l) => l.name).join(' + ')}`, laws.map((l) => describe(l.fx)).join(' · '), 'shift', BAL.countdownMs + 2500);
+    this.game?.banner(`Laws: ${laws.map((l) => l.name).join(' + ')}`, `${laws.map((l) => l.flavor).join(' · ')} · ${m.pacts.length} Pacts this match: pick 2-4 strategies.`, 'shift', BAL.countdownMs + 3500);
   }
 
   private leaveMatch(): void {

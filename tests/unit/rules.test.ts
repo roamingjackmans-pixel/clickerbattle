@@ -33,25 +33,27 @@ describe('data', () => {
     expect(UPGRADES.length).toBeGreaterThan(100);
     expect(new Set(UPGRADES.map((u) => u.path)).size).toBe(10);
   });
-  it('a match draws two Laws from different groups and queues every Shift', () => {
-    for (let s = 1; s < 50; s++) {
+  it('a match draws three of fifty Laws from different groups and queues every Shift', () => {
+    expect(LAWS.length).toBe(50);
+    for (let s = 1; s < 80; s++) {
       const m = newMatch({ seed: s, names: ['A', 'B'], bots: [null, null] });
-      expect(m.laws.length).toBe(2);
+      expect(m.laws.length).toBe(BAL.laws);
       const g = m.laws.map((id) => LAWS.find((l) => l.id === id)!.group);
-      expect(g[0]).not.toBe(g[1]);
+      expect(new Set(g).size).toBe(g.length);
       expect(new Set(m.shiftQueue).size).toBe(SHIFTS.length);
     }
   });
 });
 
 describe('economy', () => {
-  it('prices grow 15% per building and bulk prices add up', () => {
+  it('prices grow by BAL.costGrowth per building and bulk prices add up', () => {
     const m = fresh([]);
     const r = rates(m, m.players[0]);
+    const g = BAL.costGrowth;
     expect(buildingCost(r, 0, 0)).toBe(15);
-    expect(buildingCost(r, 0, 1)).toBe(Math.ceil(15 * 1.15));
+    expect(buildingCost(r, 0, 1)).toBe(Math.ceil(15 * g));
     let sum = 0;
-    for (let i = 0; i < 10; i++) sum += 15 * 1.15 ** i;
+    for (let i = 0; i < 10; i++) sum += 15 * g ** i;
     expect(Math.abs(buildingCost(r, 0, 0, 10) - sum)).toBeLessThan(2);
     expect(maxAffordable(r, 0, 0, sum + 1)).toBe(10);
   });

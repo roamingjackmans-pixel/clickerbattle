@@ -1,5 +1,7 @@
 // One effect language for upgrades, Laws, Shifts and golden-egg buffs. Systems read effects, never ids.
+import { BAL } from './balance';
 import { BUILDINGS } from './buildings';
+import { STRATEGIES } from './strategies';
 
 export type Effect =
   /** building b output ×x */
@@ -47,7 +49,21 @@ export type Effect =
   /** nobody can use powers */
   | { k: 'noPowers' }
   /** no golden eggs */
-  | { k: 'noGold' };
+  | { k: 'noGold' }
+  /** a Pact's bonus: every building lays ×x (scaled by pactPow) */
+  | { k: 'pact'; x: number }
+  /** Pact bonuses ×x (the part above 1) */
+  | { k: 'pactPow'; x: number }
+  /** Pact prices ×x */
+  | { k: 'pactCost'; x: number }
+  /** Pacts never break */
+  | { k: 'pactKeep' }
+  /** upgrades of strategy s cost ×x */
+  | { k: 'stratCost'; s: number; x: number }
+  /** every building lays ×x while you use at most max strategies */
+  | { k: 'focus'; max: number; x: number }
+  /** every building lays ×x for each strategy you use */
+  | { k: 'wide'; x: number };
 
 const B = (b: number): string => BUILDINGS[b]?.plural ?? '?';
 const pct = (x: number): string => `${Math.round(x * 1000) / 10}%`;
@@ -87,7 +103,7 @@ export function describeEffect(e: Effect): string {
     case 'upCostMul':
       return `Upgrades cost ${e.x < 1 ? `${Math.round((1 - e.x) * 100)}% less` : `${Math.round((e.x - 1) * 100)}% more`}`;
     case 'growth':
-      return `Each building bought raises its price ${Math.round((e.v - 1) * 100)}% (normally 15%)`;
+      return `Each building bought raises its price ${Math.round((e.v - 1) * 100)}% (normally ${Math.round((BAL.costGrowth - 1) * 100)}%)`;
     case 'interest':
       return `Bank interest: +${pct(e.rate)} of your bank per second (up to ${e.cap}× your eggs/s)`;
     case 'powCost':
@@ -102,6 +118,20 @@ export function describeEffect(e: Effect): string {
       return 'Nobody can use powers';
     case 'noGold':
       return 'No golden eggs appear';
+    case 'pact':
+      return `All buildings lay ×${Math.round(e.x * 100) / 100} while the Pact holds`;
+    case 'pactPow':
+      return `Pact bonuses ${mul(e.x)}`;
+    case 'pactCost':
+      return `Pacts cost ${e.x < 1 ? `${Math.round((1 - e.x) * 100)}% less` : `${Math.round((e.x - 1) * 100)}% more`}`;
+    case 'pactKeep':
+      return 'Pacts never break';
+    case 'stratCost':
+      return `${STRATEGIES[e.s]?.name ?? '?'} upgrades cost ${e.x < 1 ? `${Math.round((1 - e.x) * 100)}% less` : `${Math.round((e.x - 1) * 100)}% more`}`;
+    case 'focus':
+      return `Using at most ${e.max} strateg${e.max === 1 ? 'y' : 'ies'}: all buildings lay ${mul(e.x)}`;
+    case 'wide':
+      return `All buildings lay +${Math.round((e.x - 1) * 100)}% for every strategy you use`;
   }
 }
 

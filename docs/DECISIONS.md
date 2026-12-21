@@ -20,3 +20,18 @@
 - **D9 Bot paths.** Bots buy by payback time with a small bias toward a favoured path in sims; every path stays within
   a minute of the others, so no single route wins every match; the Laws decide.
 - **D10 Ports and id.** Game id `cb`, dev 5198 / preview 4198, e2e 5199. URL folder `clickerbattle` (never rename).
+- **D11 Seven strategies, shared building tiers.** The 56 single-path and two-path builds grouped into seven
+  strategies: Tap Army (clicking + flippers), Nana Network, Gold Rush, Tycoon (interest + thrift), Saboteur, Engineers
+  (synergies) and Fancy Eggs. Building tier upgrades stay shared: splitting them by building made any strategy without
+  the top buildings unplayable. Each strategy got a cheap opener so all can start in the first minute.
+- **D12 Pacts are the only thing that makes focus beat buying everything.** Each match deals six random four-strategy
+  Pacts; a Pact is visible and working only while all your upgrades fit inside it. It pays its bonus × the share of
+  its strategies you use, so 2 of 4 earn half and all 4 earn in full: pairs see more Pacts, fours get more upgrades.
+  The deal is per match (not per Shift) so a plan can be made in the first minute; tiers appear in order so the store
+  only ever shows what you could buy now.
+- **D13 Pace with Pacts.** Pacts multiply production, so `BAL.speed` dropped to 0.27 and building prices grow 17% per
+  one owned; the flipper bonus on clicks runs at `BAL.speed` too so clicking does not dominate. Normal-bot median ~31
+  min with three Laws; a single Law alone runs slower (most Laws are buffs).
+- **D14 Fifty Laws, three per match.** New Laws favour one strategy (half-price upgrades), reward focus or breadth, or
+  change the Pact deal (count, size, strength, price, Ironclad). Each lists the strategies it helps or hurts so the
+  store and bots can plan around it.

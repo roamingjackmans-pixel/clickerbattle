@@ -1,7 +1,7 @@
 // The match screen: your egg and powers (left), the race, your rival and your platypuses (middle), the store
 // (right). DOM is built once; each frame only changes text and classes that actually changed.
 import { Sfx } from '../audio/sfx';
-import { availableUpgrades, buildingCost, buildingVisible, maxAffordable, powerCost, rates, totalOwned, upgradeCost, type Rates } from '../core/econ';
+import { availablePacts, availableUpgrades, buildingCost, buildingVisible, maxAffordable, openPacts, pactCost, pactHolds, pactImpact, pactsKept, pactX, popcount, powerCost, rates, totalOwned, upgradeCost, usedMask, type Rates } from '../core/econ';
 import { fmt, fmtRate, fmtTime } from '../core/format';
 import { powerBlock, powersOpenAt, type Event, type Intent } from '../core/sim';
 import type { MatchState, PlayerState } from '../core/state';
@@ -10,7 +10,9 @@ import { BUILDINGS, NB } from '../data/buildings';
 import { describe } from '../data/effects';
 import { LAW_INDEX, SHIFT_INDEX } from '../data/modifiers';
 import { POWER_INDEX, POWERS } from '../data/powers';
-import { PATH_NAMES, UPGRADES } from '../data/upgrades';
+import { PACT_TIERS, pactCombo, pactTier } from '../data/pacts';
+import { NS, STRATEGIES, stratNames } from '../data/strategies';
+import { UPGRADES } from '../data/upgrades';
 import { buildingIcon, buildingIconUrl, eggSprite, pathIconUrl } from '../render/art';
 import type { Session } from '../game/session';
 import { el } from './dom';
@@ -42,6 +44,19 @@ const upIcon = (i: number, size: number): string => {
   const u = UPGRADES[i]!;
   return u.icon >= 0 ? buildingIconUrl(u.icon, size) : pathIconUrl(u.path, size);
 };
+const stratIcon = (st: number, size: number): string => {
+  const ic = STRATEGIES[st]!.icon;
+  return typeof ic === 'number' ? buildingIconUrl(ic, size) : pathIconUrl(ic as Parameters<typeof pathIconUrl>[0], size);
+};
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+/** the four (or so) strategy colours of a Pact, as a striped tile background */
+const pactBg = (combo: number): string => {
+  const cs = STRATEGIES.filter((_, st) => combo & (1 << st)).map((d) => d.color);
+  const step = 100 / Math.max(1, cs.length);
+  return `linear-gradient(135deg, ${cs.map((c, i) => `${c} ${i * step}% ${(i + 1) * step}%`).join(', ')})`;
+};
+
+const fmtX = (x: number): string => String(Math.round(x * 100) / 100);
 
 export class GameScreen {
   root: HTMLElement;
@@ -61,7 +76,8 @@ export class GameScreen {
   private bldKey = '';
   private logKey = '';
   private modsKey = '';
-  private tipFor: { kind: 'b' | 'u' | 'p'; i: number | string } | null = null;
+  private tipFor: { kind: 'b' | 'u' | 'p' | 'k' | 's'; i: number | string } | null = null;
+  private stratEls: HTMLElement[] = [];
   private tip: HTMLElement;
   private lastPointer = { x: 0, y: 0 };
   private countdownEl: HTMLElement;
@@ -145,11 +161,21 @@ export class GameScreen {
       blds.append(btn);
     }
     const right = el('div', { class: 'panel right' }, [
-      el('div', { class: 'store-head' }, [el('h3', {}, 'Upgrades'), el('span', { class: 'small' }, '')]),
+      el('div', { class: 'store-head' }, [el('h3', {}, 'Upgrades'), this.ref('pactNote', el('span', { class: 'small pactnote' }, ''))]),
+      this.ref('strats', el('div', { class: 'strats', 'aria-label': 'Your strategies' })),
       this.ref('ups', el('div', { class: 'ups' })),
       el('div', { class: 'store-head' }, [el('h3', {}, 'Buildings'), steps]),
       blds,
     ]);
+    for (let st = 0; st < NS; st++) {
+      const d = STRATEGIES[st]!;
+      const c = el('div', { class: 'strat', 'data-s': String(st), tabindex: '0', 'aria-label': d.name, onmouseenter: () => (this.tipFor = { kind: 's', i: st }), onmouseleave: () => (this.tipFor = null), onfocus: () => (this.tipFor = { kind: 's', i: st }), onblur: () => (this.tipFor = null) }, [
+        el('img', { src: stratIcon(st, 52), alt: '' }),
+        el('span', { class: 'n' }, '0'),
+      ]);
+      this.stratEls.push(c);
+      this.q.get('strats')!.append(c);
+    }
     this.root.append(top, el('div', { class: 'cols' }, [left, mid, right]));
     this.q.get('myName')!.textContent = m.players[me]!.name;
     this.q.get('rName')!.textContent = `Rival: ${m.players[1 - me]!.name}`;
@@ -248,6 +274,14 @@ export class GameScreen {
             Sfx.upgrade();
             this.toast(`Upgrade: ${e.text}`);
             break;
+          case 'pact':
+            Sfx.gold();
+            this.toast(`Pact sealed: ${e.text}`);
+            break;
+          case 'broke':
+            Sfx.denied();
+            this.banner(`You broke ${e.n} Pact${(e.n ?? 0) > 1 ? 's' : ''}`, `${e.text} is outside ${(e.n ?? 0) > 1 ? 'their' : 'its'} strategies`, 'bad');
+            break;
           case 'gold':
             Sfx.gold();
             this.banner(e.text ?? 'Golden egg!', e.n ? `+${fmt(e.n)} eggs` : '', 'good');
@@ -345,7 +379,10 @@ export class GameScreen {
       mods.replaceChildren();
       for (const id of m.laws) {
         const l = LAW_INDEX[id];
-        if (l) mods.append(el('span', { class: 'chip law', title: `Law (whole match): ${l.flavor}\n${describe(l.fx)}` }, `⚖ ${l.name}`));
+        if (l) {
+          const helps = [l.favors?.length ? `Helps ${l.favors.map((st) => STRATEGIES[st]?.name).join(', ')}.` : '', l.avoid?.length ? `Hurts ${l.avoid.map((st) => STRATEGIES[st]?.name).join(', ')}.` : ''].filter(Boolean).join(' ');
+          mods.append(el('span', { class: 'chip law', title: `Law (whole match): ${l.flavor}${l.fx.length ? `\n${describe(l.fx)}` : ''}${helps ? `\n${helps}` : ''}` }, `⚖ ${l.name}`));
+        }
       }
       const sh = m.shift ? SHIFT_INDEX[m.shift] : null;
       if (sh) mods.append(el('span', { class: 'chip shift', title: `Shift (until the next one): ${sh.flavor}\n${describe(sh.fx)}` }, `⟳ ${sh.name}`));
@@ -417,6 +454,9 @@ export class GameScreen {
     for (const h of o.hits) pills.push(`bad|${POWER_INDEX[h.power]?.name}: ${Math.ceil((h.until - m.t) / 1000)}s`);
     for (const b of o.buffs) pills.push(`good|${b.kind === 'rush' ? 'Egg Rush' : b.kind === 'frenzy' ? 'Bill Frenzy' : 'Boom'} ${Math.ceil((b.until - m.t) / 1000)}s`);
     if (o.shieldUntil > m.t) pills.push('shield|Burrowed down');
+    const oUsed = usedMask(o.ups);
+    const oHeld = o.pacts.filter((k) => pactHolds(m, k, oUsed)).length;
+    pills.push(`|${oUsed ? stratNames(oUsed) : 'No strategy yet'}${oHeld ? ` · ${oHeld} Pact${oHeld > 1 ? 's' : ''}` : ''}`);
     pills.push(`|${o.ups.length} upgrades · ${o.golds} golden`);
     const k2 = pills.join('#');
     const rs = this.q.get('rStat')!;
@@ -452,28 +492,61 @@ export class GameScreen {
     }
   }
 
+  private updateStrats(m: MatchState, p: PlayerState, used: number): void {
+    const counts = new Array<number>(NS).fill(0);
+    for (const i of p.ups) {
+      const st = UPGRADES[i]?.strat ?? -1;
+      if (st >= 0) counts[st]!++;
+    }
+    const open = openPacts(m, used);
+    const kept = pactsKept(m);
+    const held = p.pacts.filter((k) => pactHolds(m, k, used, kept)).length;
+    const broken = p.pacts.length - held;
+    this.set(this.q.get('pactNote')!, used ? `Pacts: ${held} holding${broken ? `, ${broken} broken` : ''} · ${open} of ${m.pacts.length} open` : `${m.pacts.length} Pacts this match: pick 2-4 strategies`);
+    for (let st = 0; st < NS; st++) {
+      const c = this.stratEls[st]!;
+      const on = !!(used & (1 << st));
+      const closes = !on && used !== 0 && openPacts(m, used | (1 << st)) === 0 && open > 0;
+      const key = `${on}|${closes}|${counts[st]}`;
+      if (this.txt.get(c) === key) continue;
+      this.txt.set(c, key);
+      c.classList.toggle('on', on);
+      c.classList.toggle('closes', closes);
+      c.style.background = on ? STRATEGIES[st]!.color : '';
+      (c.querySelector('.n') as HTMLElement).textContent = String(counts[st]);
+    }
+  }
+
   private updateStore(m: MatchState, p: PlayerState, r: Rates): void {
-    // upgrades: rebuilt only when the list changes
+    const used = usedMask(p.ups);
+    this.updateStrats(m, p, used);
+    // Pacts first, then upgrades: rebuilt only when the list (or what it would break) changes
+    const pk = availablePacts(m, p, used);
     const av = availableUpgrades(p);
-    const key = av.join(',');
+    const key = `${pk.join(',')}|${av.join(',')}|${used}|${p.pacts.length}`;
     const ups = this.q.get('ups')!;
     if (key !== this.upsKey) {
       this.upsKey = key;
-      ups.replaceChildren(
-        ...(av.length
-          ? av.map((i) =>
-              el('button', { class: `up p-${UPGRADES[i]!.path}`, 'data-up': String(i), 'aria-label': UPGRADES[i]!.name, onclick: () => this.send({ k: 'up', i }), onmouseenter: () => (this.tipFor = { kind: 'u', i }), onmouseleave: () => (this.tipFor = null) }, [
-                el('img', { src: upIcon(i, 76), alt: '' }),
-              ]),
-            )
-          : [el('div', { class: 'empty' }, 'Upgrades appear here as you build, click and catch golden eggs.')]),
+      const pactTiles = pk.map((k) =>
+        el('button', { class: 'up pact', 'data-pact': String(k), 'aria-label': `Pact: ${PACT_TIERS[pactTier(k)]!.name}`, style: `background: ${pactBg(m.pacts[pactCombo(k)] ?? 0)}`, onclick: () => this.send({ k: 'pact', i: k }), onmouseenter: () => (this.tipFor = { kind: 'k', i: k }), onmouseleave: () => (this.tipFor = null) }, [
+          el('span', { class: 'tier' }, ROMAN[pactTier(k)] ?? '?'),
+        ]),
       );
+      const upTiles = av.map((i) => {
+        const u = UPGRADES[i]!;
+        const hit = pactImpact(m, p, i);
+        const kids: (HTMLElement | string)[] = [el('img', { src: upIcon(i, 76), alt: '' })];
+        if (hit.breaks) kids.push(el('span', { class: 'warn', title: `Breaks ${hit.breaks} of your Pacts` }, '!'));
+        else if (hit.closes && used) kids.push(el('span', { class: 'warn soft', title: `Closes ${hit.closes} Pacts to you` }, '−'));
+        return el('button', { class: `up p-${u.path}`, 'data-up': String(i), 'aria-label': u.name, style: u.strat >= 0 ? `background: ${STRATEGIES[u.strat]!.color}` : '', onclick: () => this.send({ k: 'up', i }), onmouseenter: () => (this.tipFor = { kind: 'u', i }), onmouseleave: () => (this.tipFor = null) }, kids);
+      });
+      ups.replaceChildren(...(pactTiles.length || upTiles.length ? [...pactTiles, ...upTiles] : [el('div', { class: 'empty' }, 'Upgrades appear here as you build, click and catch golden eggs.')]));
       if (this.tipFor?.kind === 'u' && !av.includes(this.tipFor.i as number)) this.tipFor = null;
+      if (this.tipFor?.kind === 'k' && !pk.includes(this.tipFor.i as number)) this.tipFor = null;
     }
     for (const b of Array.from(ups.children) as HTMLElement[]) {
-      const i = Number(b.dataset.up);
-      if (Number.isNaN(i)) continue;
-      b.classList.toggle('no', upgradeCost(r, i) > p.bank);
+      if (b.dataset.pact !== undefined) b.classList.toggle('no', pactCost(r, Number(b.dataset.pact)) > p.bank);
+      else if (b.dataset.up !== undefined) b.classList.toggle('no', upgradeCost(r, Number(b.dataset.up)) > p.bank);
     }
     // buildings
     for (let b = 0; b < NB; b++) {
@@ -537,11 +610,42 @@ export class GameScreen {
       const i = t.i as number;
       const u = UPGRADES[i]!;
       const cost = upgradeCost(r, i);
+      const hit = pactImpact(m, p, i);
       html = [
-        el('div', { class: 'path' }, `${PATH_NAMES[u.path]} path`),
+        el('div', { class: 'path' }, u.strat >= 0 ? `${STRATEGIES[u.strat]!.name} strategy` : 'Building upgrade · shared by every strategy'),
         el('div', { class: 't1' }, [el('span', {}, u.name), el('span', { class: `c ${cost > p.bank ? 'no' : ''}` }, fmt(cost, 'short'))]),
         el('div', { class: 'fx' }, describe(u.fx)),
         el('div', { class: 'fl' }, u.flavor),
+      ];
+      if (hit.breaks) html.push(el('div', { class: 'st bad' }, `Breaks ${hit.breaks} of your Pacts: they stop working.`));
+      if (hit.closes) html.push(el('div', { class: 'st warn' }, `Closes ${hit.closes} of the ${openPacts(m, usedMask(p.ups))} Pacts still open to you.`));
+    } else if (t.kind === 'k') {
+      const k = t.i as number;
+      const d = PACT_TIERS[pactTier(k)]!;
+      const combo = m.pacts[pactCombo(k)] ?? 0;
+      const used = usedMask(p.ups);
+      const now = pactX(m, k, used);
+      const cost = pactCost(r, k);
+      html = [
+        el('div', { class: 'path' }, `Pact · tier ${pactTier(k) + 1} of ${PACT_TIERS.length}`),
+        el('div', { class: 't1' }, [el('span', {}, d.name), el('span', { class: `c ${cost > p.bank ? 'no' : ''}` }, fmt(cost, 'short'))]),
+        el('div', { class: 'fx' }, `All buildings lay ×${fmtX(now)} now (×${fmtX(1 + (d.x - 1) * (r.pactPow ?? 1))} if you use all ${popcount(combo)} of its strategies).`),
+        el('div', { class: 'st' }, `Spans: ${stratNames(combo)}. You use ${popcount(used & combo)} of them.`),
+        el('div', { class: 'st small' }, pactsKept(m) ? 'Ironclad Contracts: Pacts never break this match.' : 'Breaks if you buy an upgrade from any other strategy.'),
+        el('div', { class: 'fl' }, d.flavor),
+      ];
+    } else if (t.kind === 's') {
+      const st = t.i as number;
+      const d = STRATEGIES[st]!;
+      const used = usedMask(p.ups);
+      const on = !!(used & (1 << st));
+      const open = openPacts(m, used);
+      const after = openPacts(m, used | (1 << st));
+      html = [
+        el('div', { class: 'path' }, on ? 'Strategy · yours' : 'Strategy'),
+        el('div', { class: 't1' }, [el('span', {}, d.name)]),
+        el('div', { class: 'fx' }, d.desc),
+        el('div', { class: 'st' }, on ? `You use it. ${open} of ${m.pacts.length} Pacts are still open to you.` : used ? `Adding it keeps ${after} of the ${open} Pacts open to you.` : `${after} of this match's ${m.pacts.length} Pacts include it.`),
       ];
     } else {
       const d = POWER_INDEX[t.i as string]!;
