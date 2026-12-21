@@ -150,7 +150,10 @@ body { background: radial-gradient(circle at 50% 30%, #6fd3de 0, #3fb6c4 60%, #2
 .up.p-bank { background: #d6f5df; } .up.p-synergy { background: #e3dcff; } .up.p-global { background: #dff3ff; } .up.p-spur { background: #ffd1d6; } .up.p-thrift { background: #e9ffd1; }
 .ups .empty { font-size: .85rem; opacity: .6; padding: 6px; }
 .lockedups { background: #e9e1d2; max-height: 22%; min-height: 0; }
-.lockedups .lh { flex-basis: 100%; font-size: .78rem; font-weight: 800; opacity: .65; }
+.lockedups .lh { flex-basis: 100%; min-height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: .8rem; font-weight: 800; color: var(--ink); opacity: .7; text-align: left; cursor: pointer; }
+.lockedups .lh:hover { opacity: 1; background: #0000000d; }
+.lockedups .lh .chev { font-size: .9rem; width: 1em; }
+.lockedups.min { padding-top: 2px; padding-bottom: 2px; }
 .lockedups .up { opacity: .55; border-style: dashed; }
 .lockedups .up:hover { opacity: .85; }
 .blds { flex: 1; overflow-y: auto; }

@@ -90,6 +90,8 @@ export class GameScreen {
   private upsKey = '';
   /** upgrades (u<i>) and Pacts (k<k>) the player locked with Shift+click: this screen only, never sent to the host */
   private locked = new Set<string>();
+  /** the Locked zone folded down to its header (a screen preference, kept on this device) */
+  private lockedMin = localStorage.getItem('cb.lockedMin') === '1';
   private bldKey = '';
   private logKey = '';
   private modsKey = '';
@@ -268,6 +270,13 @@ export class GameScreen {
     this.o.onBuyStep(n);
     this.root.querySelectorAll<HTMLElement>('.seg.small button[data-step]').forEach((b) => b.classList.toggle('on', b.dataset.step === String(n)));
     this.bldKey = '';
+  }
+
+  private toggleLockedMin(): void {
+    this.lockedMin = !this.lockedMin;
+    localStorage.setItem('cb.lockedMin', this.lockedMin ? '1' : '0');
+    this.upsKey = '';
+    Sfx.click();
   }
 
   /** an upgrade or Pact tile: Shift+click locks or unlocks it; a plain click buys it unless it is locked */
@@ -624,7 +633,7 @@ export class GameScreen {
     // Pacts first, then upgrades: rebuilt only when the list (or what it would break) changes
     const pk = availablePacts(m, p, used);
     const av = availableUpgrades(p);
-    const key = `${pk.join(',')}|${av.join(',')}|${used}|${p.pacts.length}|${[...this.locked].join(',')}`;
+    const key = `${pk.join(',')}|${av.join(',')}|${used}|${p.pacts.length}|${[...this.locked].join(',')}|${this.lockedMin}`;
     const ups = this.q.get('ups')!;
     const lockedBox = this.q.get('lockedUps')!;
     if (key !== this.upsKey) {
@@ -648,8 +657,13 @@ export class GameScreen {
       const shut = [...pk.filter((k) => this.locked.has(`k${k}`)).map(pactTile), ...av.filter((i) => this.locked.has(`u${i}`)).map(upTile)];
       const empty = shut.length ? 'Everything left is locked: Shift+click a locked tile to bring it back.' : 'Upgrades appear here as you build, click and catch golden eggs.';
       ups.replaceChildren(...(open.length ? open : [el('div', { class: 'empty' }, empty)]));
-      lockedBox.replaceChildren(...(shut.length ? [el('div', { class: 'lh' }, `Locked (${shut.length}) · Shift+click to bring back`), ...shut] : []));
+      const head = el('button', { class: 'lh', 'aria-expanded': String(!this.lockedMin), onclick: () => this.toggleLockedMin() }, [
+        el('span', { class: 'chev' }, this.lockedMin ? '▸' : '▾'),
+        el('span', {}, this.lockedMin ? `Locked (${shut.length}) · click to show` : `Locked (${shut.length}) · Shift+click a tile to bring it back`),
+      ]);
+      lockedBox.replaceChildren(...(shut.length ? [head, ...(this.lockedMin ? [] : shut)] : []));
       lockedBox.classList.toggle('hidden', !shut.length);
+      lockedBox.classList.toggle('min', this.lockedMin);
       if (this.tipFor?.kind === 'u' && !av.includes(this.tipFor.i as number)) this.tipFor = null;
       if (this.tipFor?.kind === 'k' && !pk.includes(this.tipFor.i as number)) this.tipFor = null;
     }

@@ -27,7 +27,8 @@ leader's number in green) with who leads and by how much, your rival's buildings
 and the log. Building cards show what one of each kind lays per second (two decimals under 1). Everything you can hover
 (Laws, Shifts, egg buffs and hits, table heads) opens the game's own hover card, never a browser tooltip. Right:
 upgrades (hover for exactly what they do; Shift+click locks one into a Locked zone below so it can't be bought,
-Shift+click again brings it back; Pacts too; this screen only, never sent to the host) and buildings (×1, ×10, ×100 or Max; Shift+click buys Max). The next Shift
+Shift+click again brings it back; Pacts too; this screen only, never sent to the host; its header folds it to one line,
+remembered on this device) and buildings (×1, ×10, ×100 or Max; Shift+click buys Max). The next Shift
 is announced 30 s ahead with a toast and a chip in the top bar.
 
 ## Upgrades: shared building tiers + seven strategies (all data in `src/data/upgrades.ts`, `strategies.ts`)
