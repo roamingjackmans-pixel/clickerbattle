@@ -141,7 +141,7 @@ describe('intents', () => {
     expect(apply(m, 1, { k: 'gold', id: b.gold!.id })).toBe(true);
     expect(b.golds).toBe(1);
   });
-  it('the underdog bonus: under 1% of the rival, everything x1.3 until past 1%', () => {
+  it('the underdog bonus: at or under 10% of the rival, everything x1.3 until past it', () => {
     const m = fresh([]);
     const [a, b] = m.players;
     a.owned[0] = 10;
@@ -157,7 +157,10 @@ describe('intents', () => {
     const r = rates(m, b);
     expect(r.eps).toBeCloseTo(base.eps * BAL.underdogX);
     expect(r.perClick).toBeCloseTo(base.perClick * BAL.underdogX);
-    b.made = a.made * 0.011;
+    b.made = a.made * BAL.underdogPct * 0.99;
+    step(m);
+    expect(b.underdog).toBe(true);
+    b.made = a.made * BAL.underdogPct * 1.1;
     step(m);
     expect(b.underdog).toBe(false);
     // not at the very start, before the leader has laid much

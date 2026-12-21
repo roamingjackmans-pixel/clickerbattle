@@ -36,8 +36,10 @@
   change the Pact deal (count, size, strength, price, Ironclad). Each lists the strategies it helps or hurts so the
   store and bots can plan around it.
 - **D15 Fog Bank hides, it does not cancel.** Stopping golden eggs for 60 s cost the victim ~a fifth of their golden
-  eggs for 2% of the attacker's eggs: too strong. Now the eggs still come, faint and silent under fog, and can be
-  caught by anyone watching closely; bots spot 30% of what they normally would.
-- **D16 Underdog bonus.** A player under 1% of the rival's eggs laid gets everything ×1.3 until they pass 1%. It only
+  eggs for 2% of the attacker's eggs: too strong. Now the eggs still come under fog but are invisible and silent (first
+  tried faint; fully hidden reads clearer). A click on the right spot still catches one; bots find 5% of what they
+  normally would. The Shift heads-up has its own sound, so the golden chime only ever means a golden egg.
+- **D16 Underdog bonus.** A player at or under 10% of the rival's eggs laid gets everything ×1.3 until they pass 10%
+  (first 1%, raised so it helps anyone clearly behind, not only a rout). It only
   starts once the leader has laid 10K, so the first seconds of a race never trigger it. It keeps a lopsided match
-  (a beginner against Hard, a long sabotage streak) from feeling over; at 100× behind it rarely changes the winner.
+  (a beginner against Hard, a long sabotage streak) from feeling over; at 10× behind it rarely changes the winner.

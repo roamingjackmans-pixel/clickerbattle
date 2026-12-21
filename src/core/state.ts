@@ -50,7 +50,7 @@ export interface PlayerState {
   hits: Hit[];
   /** Burrow Down: blocks the next power until this time */
   shieldUntil: number;
-  /** Underdog bonus: under 1% of the rival's eggs laid */
+  /** Underdog bonus: at or under BAL.underdogPct of the rival's eggs laid */
   underdog: boolean;
   powerReadyAt: number;
   powersUsed: number;

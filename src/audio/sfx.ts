@@ -65,6 +65,10 @@ export const Sfx = {
   blocked(): void {
     tone(880, 0.1, 'square', 0.08, -400);
   },
+  /** the 30 s heads-up before a Shift: low and soft, unlike the golden-egg chime */
+  shiftWarn(): void {
+    tone(330, 0.3, 'triangle', 0.07, -60);
+  },
   shift(): void {
     tone(196, 0.9, 'sine', 0.18, -20);
     tone(294, 0.9, 'sine', 0.1, -20, 0.02);

@@ -17,16 +17,17 @@
 - **Golden eggs** pop up every 45–100 s (× golden frequency) and stay 12 s. Click: Lucky (45%: min(10% of bank,
   45 s of eggs/s) + 13), Egg Rush (30%: buildings ×3 for 30 s), Click Frenzy (15%: clicks ×15 for 10 s), Building Boom
   (10%: your most numerous building +5% per one owned for 30 s). Golden power/duration upgrades scale these.
-- **Underdog bonus:** while you have laid under 1% of your rival's eggs (once they have laid 10K), everything you lay
-  (buildings and clicks) is ×1.3 (`BAL.underdog*`). It shows as a pill on your egg and ends once you pass 1%.
+- **Underdog bonus:** while you have laid 10% or less of your rival's eggs (once they have laid 10K), everything you lay
+  (buildings and clicks) is ×1.3 (`BAL.underdog*`). It shows as a pill on your egg and ends once you pass 10%.
 
 ## The screen
 Left: your egg, buffs and hits, and the eight powers. Middle: the race bar (log scale) with each side's estimated
-time to finish at its current eggs/s, a you-vs-rival table (laid, eggs/s, upgrades, golden eggs, Pacts holding; the
+time to finish at its current eggs/s, a you-vs-rival table (laid, eggs/s, egg clicks, upgrades, golden eggs, Pacts holding; the
 leader's number in green) with who leads and by how much, your rival's buildings, buffs and hits, your platypus field,
 and the log. Building cards show what one of each kind lays per second (two decimals under 1). Everything you can hover
 (Laws, Shifts, egg buffs and hits, table heads) opens the game's own hover card, never a browser tooltip. Right:
-upgrades (hover for exactly what they do) and buildings (×1, ×10, ×100 or Max; Shift+click buys Max). The next Shift
+upgrades (hover for exactly what they do; Shift+click locks one into a Locked zone below so it can't be bought,
+Shift+click again brings it back; Pacts too; this screen only, never sent to the host) and buildings (×1, ×10, ×100 or Max; Shift+click buys Max). The next Shift
 is announced 30 s ahead with a toast and a chip in the top bar.
 
 ## Upgrades: shared building tiers + seven strategies (all data in `src/data/upgrades.ts`, `strategies.ts`)
@@ -80,7 +81,7 @@ starts a shared 60 s cooldown.
 | Signal Jam | 2% | No powers for 45 s |
 | Mud Slide | 5% | Buildings lay half for 20 s |
 | Egg Heist | 3% | Steal 8% of their bank (at most 90 s of their eggs/s) |
-| Fog Bank | 2% | Fog over their egg for 60 s: golden eggs still come but are faint and silent (bots spot 30% as many) |
+| Fog Bank | 2% | Fog over their egg for 60 s: golden eggs still come but are invisible and silent (bots find 5% as many, by luck) |
 | Price Hike | 3% | Buildings +50% for 20 s |
 | Burrow Down | 3% | (on you) blocks the next power within 30 s |
 

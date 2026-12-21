@@ -17,7 +17,7 @@ export const STRATEGIES: readonly StrategyDef[] = [
   { id: 'nana', name: 'Nana Network', desc: 'Nanas who make every other building lay more.', color: '#e6e6e6', icon: 'nana' },
   { id: 'gold', name: 'Gold Rush', desc: 'More golden eggs, longer buffs, bigger payouts.', color: '#fff0a0', icon: 'gold' },
   { id: 'tycoon', name: 'Tycoon', desc: 'Bank interest and cheaper buildings.', color: '#cdf2d6', icon: 'bank' },
-  { id: 'sab', name: 'Saboteur', desc: 'Cheaper, longer, faster powers, and armour against your rival.', color: '#ffc9cf', icon: 'spur' },
+  { id: 'sab', name: 'Saboteur', desc: 'Cheaper, longer, faster powers, and armour against your rival.', color: '#ffc58a', icon: 'spur' },
   { id: 'eng', name: 'Engineers', desc: 'Buildings that power each other.', color: '#ddd5ff', icon: 'synergy' },
   { id: 'fancy', name: 'Fancy Eggs', desc: 'Egg varieties that make every building lay more.', color: '#d3ecff', icon: 'global' },
 ];

@@ -111,7 +111,7 @@ body { background: radial-gradient(circle at 50% 30%, #6fd3de 0, #3fb6c4 60%, #2
 .race .legend { display: flex; justify-content: space-between; font-weight: 800; font-size: .9rem; }
 .race .legend .me { color: var(--me); }
 .race .legend .rival { color: var(--rival); }
-.vs { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(5, minmax(0, 1fr)); gap: 1px 8px; margin-top: 6px; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.vs { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(6, minmax(0, 1fr)); gap: 1px 8px; margin-top: 6px; font-size: .85rem; font-variant-numeric: tabular-nums; }
 .vs .vh { font-size: .72rem; font-weight: 800; opacity: .6; text-align: right; cursor: help; }
 .vs .vc { text-align: right; font-weight: 800; }
 .vs .vc.win { color: #1d7a3a; }
@@ -149,6 +149,10 @@ body { background: radial-gradient(circle at 50% 30%, #6fd3de 0, #3fb6c4 60%, #2
 .up.p-click { background: #ffe0e0; } .up.p-flipper { background: #ffe7c4; } .up.p-nana { background: #eee; } .up.p-gold { background: #fff3a6; }
 .up.p-bank { background: #d6f5df; } .up.p-synergy { background: #e3dcff; } .up.p-global { background: #dff3ff; } .up.p-spur { background: #ffd1d6; } .up.p-thrift { background: #e9ffd1; }
 .ups .empty { font-size: .85rem; opacity: .6; padding: 6px; }
+.lockedups { background: #e9e1d2; max-height: 22%; min-height: 0; }
+.lockedups .lh { flex-basis: 100%; font-size: .78rem; font-weight: 800; opacity: .65; }
+.lockedups .up { opacity: .55; border-style: dashed; }
+.lockedups .up:hover { opacity: .85; }
 .blds { flex: 1; overflow-y: auto; }
 .bld { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; align-items: center; width: 100%; min-height: 60px; padding: 4px 10px; border: 0; border-bottom: 2px solid #0002; background: transparent; text-align: left; }
 .bld:hover:not(:disabled) { background: #fff6d6; }

@@ -68,11 +68,11 @@ export function step(m: MatchState, dt = BAL.stepMs, events?: Event[]): void {
     }
     m.nextShiftAt += BAL.shiftEveryMs;
   }
-  // Underdog bonus: on below 1% of the rival's eggs laid, off once past it
+  // Underdog bonus: on at or below underdogPct of the rival's eggs laid, off once past it
   for (let i = 0; i < 2; i++) {
     const p = m.players[i]!;
     const o = m.players[1 - i]!;
-    const ud = o.made >= BAL.underdogMin && p.made < o.made * BAL.underdogPct;
+    const ud = o.made >= BAL.underdogMin && p.made <= o.made * BAL.underdogPct;
     if (ud !== !!p.underdog) {
       p.underdog = ud;
       if (ud) log(m, i, `${p.name} gets the underdog bonus.`);

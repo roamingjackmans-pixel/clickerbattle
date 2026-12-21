@@ -52,10 +52,10 @@ export const BAL = {
   /** Building Boom: +pct per building of the type you own most of, for ms */
   boomPctPer: 0.05,
   boomMs: 30_000,
-  /** Fog Bank hides golden eggs: bots spot this share of the ones they would have seen */
-  fogSeeX: 0.3,
-  /** Underdog bonus: under this share of the rival's eggs laid, all your eggs x (once the rival has laid underdogMin) */
-  underdogPct: 0.01,
+  /** Fog Bank makes golden eggs invisible: bots find this share of the ones they would have seen (a lucky blind click) */
+  fogSeeX: 0.05,
+  /** Underdog bonus: at or under this share of the rival's eggs laid, all your eggs x (once the rival has laid underdogMin) */
+  underdogPct: 0.1,
   underdogX: 1.3,
   underdogMin: 10_000,
   /** weights of the golden outcomes: lucky, rush, frenzy, boom */

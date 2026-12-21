@@ -48,6 +48,8 @@ const stratIcon = (st: number, size: number): string => {
   const ic = STRATEGIES[st]!.icon;
   return typeof ic === 'number' ? buildingIconUrl(ic, size) : pathIconUrl(ic as Parameters<typeof pathIconUrl>[0], size);
 };
+/** the underdog line as players read it, e.g. "10%" */
+const UD_PCT = `${Math.round(BAL.underdogPct * 100)}%`;
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 /** the four (or so) strategy colours of a Pact, as a striped tile background */
 const pactBg = (combo: number): string => {
@@ -86,6 +88,8 @@ export class GameScreen {
   private goldBox = { x: 0, y: 0, r: 0, id: -1 };
   private fieldKey = '';
   private upsKey = '';
+  /** upgrades (u<i>) and Pacts (k<k>) the player locked with Shift+click: this screen only, never sent to the host */
+  private locked = new Set<string>();
   private bldKey = '';
   private logKey = '';
   private modsKey = '';
@@ -178,6 +182,7 @@ export class GameScreen {
       el('div', { class: 'store-head' }, [el('h3', {}, 'Upgrades'), this.ref('pactNote', el('span', { class: 'small pactnote' }, ''))]),
       this.ref('strats', el('div', { class: 'strats', 'aria-label': 'Your strategies' })),
       this.ref('ups', el('div', { class: 'ups' })),
+      this.ref('lockedUps', el('div', { class: 'ups lockedups hidden', 'aria-label': 'Locked upgrades' })),
       el('div', { class: 'store-head' }, [el('h3', {}, 'Buildings'), steps]),
       blds,
     ]);
@@ -197,6 +202,7 @@ export class GameScreen {
       ['', ''],
       ['Laid', 'Eggs laid this match (the race is to 1 trillion).'],
       ['Eggs/s', 'Eggs laid per second by buildings (and bank interest).'],
+      ['Clicks', 'Times the giant egg was clicked this match.'],
       ['Upgrades', 'Upgrades bought (Pacts not counted).'],
       ['Golden', 'Golden eggs caught.'],
       ['Pacts', 'Pacts still holding (paying their bonus).'],
@@ -262,6 +268,22 @@ export class GameScreen {
     this.o.onBuyStep(n);
     this.root.querySelectorAll<HTMLElement>('.seg.small button[data-step]').forEach((b) => b.classList.toggle('on', b.dataset.step === String(n)));
     this.bldKey = '';
+  }
+
+  /** an upgrade or Pact tile: Shift+click locks or unlocks it; a plain click buys it unless it is locked */
+  private upClick(e: MouseEvent, key: string, it: Intent): void {
+    if (e.shiftKey) {
+      if (this.locked.has(key)) this.locked.delete(key);
+      else this.locked.add(key);
+      this.tipFor = null;
+      Sfx.click();
+      return;
+    }
+    if (this.locked.has(key)) {
+      this.toast('Locked: Shift+click it to bring it back');
+      return;
+    }
+    this.send(it);
   }
 
   private buy(b: number, max: boolean): void {
@@ -345,8 +367,8 @@ export class GameScreen {
           case 'underdog':
             if (e.n) {
               Sfx.gold();
-              this.banner('Underdog bonus!', `Your eggs ×${BAL.underdogX} until you reach 1% of ${m.players[1 - me]!.name}'s`, 'good', 3500);
-            } else this.toast('Underdog bonus over: you passed 1% of your rival');
+              this.banner('Underdog bonus!', `Your eggs ×${BAL.underdogX} until you pass ${UD_PCT} of ${m.players[1 - me]!.name}'s`, 'good', 3500);
+            } else this.toast(`Underdog bonus over: you passed ${UD_PCT} of your rival`);
             break;
           case 'denied':
             Sfx.denied();
@@ -439,7 +461,7 @@ export class GameScreen {
       this.warned = m.nextShiftAt;
       const sh = SHIFT_INDEX[nx2];
       if (sh) {
-        Sfx.goldAppear();
+        Sfx.shiftWarn();
         this.toast(`Next Shift in 30 s: ${sh.name}: ${sh.flavor}`);
       }
     }
@@ -470,7 +492,7 @@ export class GameScreen {
     if (p.shieldUntil > m.t) ps.push({ c: 'shield', t: `Burrowed down: ${secs(p.shieldUntil)}s`, tip: tipData(`${tag}:shield`, 'Power', 'Burrow Down', mine ? 'Blocks the next power your rival uses on you.' : 'Blocks the next power you use on them.', [`${secs(p.shieldUntil)} s left.`]) });
     if (p.underdog) {
       const need = o.made * BAL.underdogPct;
-      ps.push({ c: 'under', t: `Underdog bonus ×${BAL.underdogX}`, tip: tipData(`${tag}:underdog`, 'Comeback', 'Underdog bonus', `Everything ${mine ? 'you lay' : 'they lay'} ×${BAL.underdogX}: buildings and clicks.`, [`${mine ? 'You have' : 'They have'} laid under 1% of ${mine ? `${o.name}'s` : 'your'} eggs. It lasts until ${mine ? 'you pass' : 'they pass'} ${fmt(need, 'short')} eggs laid.`]) });
+      ps.push({ c: 'under', t: `Underdog bonus ×${BAL.underdogX}`, tip: tipData(`${tag}:underdog`, 'Comeback', 'Underdog bonus', `Everything ${mine ? 'you lay' : 'they lay'} ×${BAL.underdogX}: buildings and clicks.`, [`${mine ? 'You have' : 'They have'} laid ${UD_PCT} or less of ${mine ? `${o.name}'s` : 'your'} eggs. It lasts until ${mine ? 'you pass' : 'they pass'} ${fmt(need, 'short')} eggs laid.`]) });
     }
     if (mine && r?.noGold) ps.push({ c: '', t: 'No golden eggs', tip: tipData('me:nogold', 'Law / Shift', 'No golden eggs', 'A Law or Shift in play stops golden eggs.') });
     return ps;
@@ -503,13 +525,13 @@ export class GameScreen {
       const kept = pactsKept(m);
       return q.pacts.filter((k) => pactHolds(m, k, u, kept)).length;
     };
-    const row = (q: PlayerState): number[] => [q.made, q.eps, q.ups.length, q.golds, held(q)];
+    const row = (q: PlayerState): number[] => [q.made, q.eps, q.clicks, q.ups.length, q.golds, held(q)];
     const a = row(p);
     const b = row(o);
-    const show = [(n: number) => fmt(n, 'short'), (n: number) => fmtRate(n), String, String, String];
+    const show = [(n: number) => fmt(n, 'short'), (n: number) => fmtRate(n), (n: number) => fmt(n, 'short'), String, String, String];
     for (const [who, mine, other, name] of [['me', a, b, 'You'], ['rival', b, a, o.name]] as const) {
       this.set(this.q.get(`vs-${who}-0`)!, name);
-      for (let c = 0; c < 5; c++) {
+      for (let c = 0; c < show.length; c++) {
         const cell = this.q.get(`vs-${who}-${c + 1}`)!;
         this.set(cell, show[c]!(mine[c]!));
         cell.classList.toggle('win', mine[c]! > other[c]!);
@@ -598,28 +620,36 @@ export class GameScreen {
     // Pacts first, then upgrades: rebuilt only when the list (or what it would break) changes
     const pk = availablePacts(m, p, used);
     const av = availableUpgrades(p);
-    const key = `${pk.join(',')}|${av.join(',')}|${used}|${p.pacts.length}`;
+    const key = `${pk.join(',')}|${av.join(',')}|${used}|${p.pacts.length}|${[...this.locked].join(',')}`;
     const ups = this.q.get('ups')!;
+    const lockedBox = this.q.get('lockedUps')!;
     if (key !== this.upsKey) {
       this.upsKey = key;
-      const pactTiles = pk.map((k) =>
-        el('button', { class: 'up pact', 'data-pact': String(k), 'aria-label': `Pact: ${PACT_TIERS[pactTier(k)]!.name}`, style: `background: ${pactBg(m.pacts[pactCombo(k)] ?? 0)}`, onclick: () => this.send({ k: 'pact', i: k }), onmouseenter: () => (this.tipFor = { kind: 'k', i: k }), onmouseleave: () => (this.tipFor = null) }, [
+      const pactTile = (k: number): HTMLElement => {
+        const lk = `k${k}`;
+        return el('button', { class: 'up pact', 'data-pact': String(k), 'aria-label': `Pact: ${PACT_TIERS[pactTier(k)]!.name}`, style: `background: ${pactBg(m.pacts[pactCombo(k)] ?? 0)}`, onclick: (e: MouseEvent) => this.upClick(e, lk, { k: 'pact', i: k }), onmouseenter: () => (this.tipFor = { kind: 'k', i: k }), onmouseleave: () => (this.tipFor = null) }, [
           el('span', { class: 'tier' }, ROMAN[pactTier(k)] ?? '?'),
-        ]),
-      );
-      const upTiles = av.map((i) => {
+        ]);
+      };
+      const upTile = (i: number): HTMLElement => {
         const u = UPGRADES[i]!;
         const hit = pactImpact(m, p, i);
         const kids: (HTMLElement | string)[] = [el('img', { src: upIcon(i, 76), alt: '' })];
         if (hit.breaks) kids.push(el('span', { class: 'warn' }, '!'));
         else if (hit.closes && used) kids.push(el('span', { class: 'warn soft' }, '−'));
-        return el('button', { class: `up p-${u.path}`, 'data-up': String(i), 'aria-label': u.name, style: u.strat >= 0 ? `background: ${STRATEGIES[u.strat]!.color}` : '', onclick: () => this.send({ k: 'up', i }), onmouseenter: () => (this.tipFor = { kind: 'u', i }), onmouseleave: () => (this.tipFor = null) }, kids);
-      });
-      ups.replaceChildren(...(pactTiles.length || upTiles.length ? [...pactTiles, ...upTiles] : [el('div', { class: 'empty' }, 'Upgrades appear here as you build, click and catch golden eggs.')]));
+        return el('button', { class: `up p-${u.path}`, 'data-up': String(i), 'aria-label': u.name, style: u.strat >= 0 ? `background: ${STRATEGIES[u.strat]!.color}` : '', onclick: (e: MouseEvent) => this.upClick(e, `u${i}`, { k: 'up', i }), onmouseenter: () => (this.tipFor = { kind: 'u', i }), onmouseleave: () => (this.tipFor = null) }, kids);
+      };
+      // Shift+click moves a tile to the Locked zone below, where it can't be bought until Shift+clicked back
+      const open = [...pk.filter((k) => !this.locked.has(`k${k}`)).map(pactTile), ...av.filter((i) => !this.locked.has(`u${i}`)).map(upTile)];
+      const shut = [...pk.filter((k) => this.locked.has(`k${k}`)).map(pactTile), ...av.filter((i) => this.locked.has(`u${i}`)).map(upTile)];
+      const empty = shut.length ? 'Everything left is locked: Shift+click a locked tile to bring it back.' : 'Upgrades appear here as you build, click and catch golden eggs.';
+      ups.replaceChildren(...(open.length ? open : [el('div', { class: 'empty' }, empty)]));
+      lockedBox.replaceChildren(...(shut.length ? [el('div', { class: 'lh' }, `Locked (${shut.length}) · Shift+click to bring back`), ...shut] : []));
+      lockedBox.classList.toggle('hidden', !shut.length);
       if (this.tipFor?.kind === 'u' && !av.includes(this.tipFor.i as number)) this.tipFor = null;
       if (this.tipFor?.kind === 'k' && !pk.includes(this.tipFor.i as number)) this.tipFor = null;
     }
-    for (const b of Array.from(ups.children) as HTMLElement[]) {
+    for (const b of [...Array.from(ups.children), ...Array.from(lockedBox.children)] as HTMLElement[]) {
       if (b.dataset.pact !== undefined) b.classList.toggle('no', pactCost(r, Number(b.dataset.pact)) > p.bank);
       else if (b.dataset.up !== undefined) b.classList.toggle('no', upgradeCost(r, Number(b.dataset.up)) > p.bank);
     }
@@ -706,6 +736,7 @@ export class GameScreen {
       ];
       if (hit.breaks) html.push(el('div', { class: 'st bad' }, `Breaks ${hit.breaks} of your Pacts: they stop working.`));
       if (hit.closes) html.push(el('div', { class: 'st warn' }, `Closes ${hit.closes} of the ${openPacts(m, usedMask(p.ups))} Pacts still open to you.`));
+      html.push(el('div', { class: 'st small' }, this.locked.has(`u${i}`) ? 'Locked: Shift+click to bring it back.' : 'Shift+click to lock it away so it can\'t be bought.'));
     } else if (t.kind === 'k') {
       const k = t.i as number;
       const d = PACT_TIERS[pactTier(k)]!;
@@ -720,6 +751,7 @@ export class GameScreen {
         el('div', { class: 'st' }, `Spans: ${stratNames(combo)}. You use ${popcount(used & combo)} of them.`),
         el('div', { class: 'st small' }, pactsKept(m) ? 'Ironclad Contracts: Pacts never break this match.' : 'Breaks if you buy an upgrade from any other strategy.'),
         el('div', { class: 'fl' }, d.flavor),
+        el('div', { class: 'st small' }, this.locked.has(`k${k}`) ? 'Locked: Shift+click to bring it back.' : 'Shift+click to lock it away so it can\'t be bought.'),
       ];
     } else if (t.kind === 's') {
       const st = t.i as number;
@@ -892,9 +924,12 @@ export class GameScreen {
       const gs = eggSprite(Math.round(gr), true);
       const gw = (gs.width / this.dprArt()) * pulse;
       const gh = (gs.height / this.dprArt()) * pulse;
-      ctx.globalAlpha = (left < 2000 ? 0.4 + 0.6 * (left / 2000) : 1) * (r2.fog ? 0.22 : 1);
-      ctx.drawImage(gs, gx - gw / 2, gy - gh / 2, gw, gh);
-      ctx.globalAlpha = 1;
+      // in a Fog Bank it is not drawn at all: still there, but only a lucky click finds it
+      if (!r2.fog) {
+        ctx.globalAlpha = left < 2000 ? 0.4 + 0.6 * (left / 2000) : 1;
+        ctx.drawImage(gs, gx - gw / 2, gy - gh / 2, gw, gh);
+        ctx.globalAlpha = 1;
+      }
       this.goldBox = { x: gx, y: gy, r: gr * 1.2, id: p.gold.id };
     } else this.goldBox = { x: 0, y: 0, r: 0, id: -1 };
     if (r2.fog) ctx.drawImage(this.fogLayer(w, h), 0, 0, w, h);
