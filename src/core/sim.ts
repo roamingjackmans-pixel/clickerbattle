@@ -6,7 +6,7 @@ import { LAW_INDEX, SHIFT_INDEX } from '../data/modifiers';
 import { HEIST_EPS_SECS, HEIST_PCT, POWER_INDEX } from '../data/powers';
 import { PACT_TIERS, pactTier } from '../data/pacts';
 import { UPGRADES } from '../data/upgrades';
-import { availablePacts, buildingCost, maxAffordable, meets, openPacts, pactCost, pactImpact, powerCost, rates, upgradeCost, usedMask } from './econ';
+import { availablePacts, buildingCost, maxAffordable, meets, pactCost, pactImpact, powerCost, rates, upgradeCost } from './econ';
 import { fmt } from './format';
 import { rand } from './rng';
 import type { MatchState, PlayerState } from './state';
@@ -199,13 +199,10 @@ export function apply(m: MatchState, pi: number, it: Intent, events?: Event[]): 
       if (!d || k < 0 || p.pacts.includes(k)) return false;
       if (r.noBuy) return deny(events, pi, 'Shutters are down!');
       if (!availablePacts(m, p).includes(k)) return false;
-      const used = usedMask(p.ups);
-      const cost = pactCost(m, r, k, used);
+      const cost = pactCost(r, k);
       if (cost > p.bank) return false;
       p.bank -= cost;
       p.pacts.push(k);
-      // its price and pay are fixed by how many Pacts were open when it was bought
-      (p.pactOpen ??= []).push(openPacts(m, used));
       log(m, pi, `${p.name} sealed ${d.name}`);
       events?.push({ p: pi, kind: 'pact', n: k, text: d.name });
       return true;

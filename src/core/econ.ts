@@ -76,21 +76,21 @@ export function popcount(mask: number): number {
   return n;
 }
 
-/** what one tier-t Pact pays (all buildings ×this, before Pact Laws) when `open` Pacts were open to its buyer: the
- *  full bonus with one open, otherwise a 1/open slice of x ^ pactTaper[t], so all of them together multiply to that */
-export function pactTierX(t: number, open: number): number {
+/** what a tier-t Pact pays (all buildings ×this, before Pact Laws) to a player using `share` of its strategies:
+ *  its full bonus at 1, otherwise x ^ (share × pactTaper[t]), so the top tiers want every strategy it spans */
+export function pactTierX(t: number, share: number): number {
   const x = PACT_TIERS[t]?.x ?? 1;
-  if (open <= 1) return x;
-  return x ** ((BAL.pactTaper[t] ?? 1) / open);
+  if (share >= 1) return x;
+  return x ** (Math.max(0, share) * (BAL.pactTaper[t] ?? 1));
 }
 
-/** what Pact tier k pays (all buildings ×this): its bonus × the share set by how many Pacts were open when it was
- *  bought (`open`; for one not bought yet, how many are open now), nothing once it breaks */
-export function pactX(m: MatchState, k: number, used: number, kept = pactsKept(m), open = openPacts(m, used)): number {
+/** what Pact tier k pays (all buildings ×this) to a player using these strategies: its full bonus when they use
+ *  every strategy it spans, less the fewer they use (pactTierX), nothing once it breaks */
+export function pactX(m: MatchState, k: number, used: number, kept = pactsKept(m)): number {
   if (!pactHolds(m, k, used, kept)) return 1;
-  const d = PACT_TIERS[pactTier(k)];
-  if (!d) return 1;
-  return pactTierX(pactTier(k), open);
+  const combo = m.pacts[pactCombo(k)]!;
+  if (!PACT_TIERS[pactTier(k)]) return 1;
+  return pactTierX(pactTier(k), popcount(used & combo) / Math.max(1, popcount(combo)));
 }
 
 /** every effect working on this player right now (upgrades, Pacts that hold, Laws, the Shift) */
@@ -99,8 +99,8 @@ export function effectsOf(m: MatchState, p: PlayerState, extra?: Effect[], used 
   for (const i of p.ups) fx.push(...(UPGRADES[i]?.fx ?? []));
   if (p.pacts.length) {
     const kept = pactsKept(m);
-    for (let j = 0; j < p.pacts.length; j++) {
-      const x = pactX(m, p.pacts[j]!, used, kept, p.pactOpen?.[j] ?? openPacts(m, used));
+    for (const k of p.pacts) {
+      const x = pactX(m, k, used, kept);
       if (x > 1) fx.push({ k: 'pact', x });
     }
   }
@@ -337,24 +337,22 @@ export function upgradeCost(r: Rates, i: number): number {
   return Math.ceil(u.cost * r.upCostMul * (u.strat >= 0 ? (r.stratCost[u.strat] ?? 1) : 1));
 }
 
-/** price of Pact tier k to a player using these strategies: its price / the number of Pacts open to them */
-export function pactCost(m: MatchState, r: Rates, k: number, used: number): number {
-  return Math.ceil(((PACT_TIERS[pactTier(k)]?.cost ?? Infinity) * r.pactCost) / Math.max(1, openPacts(m, used)));
+export function pactCost(r: Rates, k: number): number {
+  return Math.ceil((PACT_TIERS[pactTier(k)]?.cost ?? Infinity) * r.pactCost);
 }
 
-/** Pact tiers this player can see in the store: they use at least pactMinUsed strategies, the Pact spans all of
- *  them, and they have laid a share of its price. One tier of each Pact at a time, in order; cheapest first. */
+/** Pact tiers this player can see in the store: the Pact spans every strategy they use (at least one), and they
+ *  have laid a share of the price. One tier of each Pact at a time, in order; cheapest first. */
 export function availablePacts(m: MatchState, p: PlayerState, used = usedMask(p.ups)): number[] {
   const out: number[] = [];
-  if (popcount(used) < BAL.pactMinUsed) return out;
-  const open = Math.max(1, openPacts(m, used));
+  if (!used) return out;
   for (let c = 0; c < m.pacts.length; c++) {
     const combo = m.pacts[c]!;
     if ((used & ~combo) !== 0) continue;
     for (let t = 0; t < NPT; t++) {
       const k = c * NPT + t;
       if (p.pacts.includes(k)) continue;
-      if (p.made >= (PACT_TIERS[t]!.cost / open) * BAL.pactShowAt) out.push(k);
+      if (p.made >= PACT_TIERS[t]!.cost * BAL.pactShowAt) out.push(k);
       break;
     }
   }

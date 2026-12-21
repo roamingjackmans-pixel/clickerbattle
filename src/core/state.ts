@@ -43,8 +43,6 @@ export interface PlayerState {
   ups: number[];
   /** Pact tiers bought (index = combo * NPT + tier, see pacts.ts) */
   pacts: number[];
-  /** for each of pacts: how many Pacts were open to this player when they bought it (sets its price and pay) */
-  pactOpen: number[];
   golds: number;
   gold: Gold | null;
   nextGold: number;
@@ -112,7 +110,6 @@ export function newPlayer(name: string, bot: BotLevel | null, rng: number): Play
     owned: new Array(NB).fill(0),
     ups: [],
     pacts: [],
-    pactOpen: [],
     golds: 0,
     gold: null,
     nextGold: 0,
@@ -158,7 +155,7 @@ export function newMatch(o: MatchOptions): MatchState {
     }
   }
   laws = laws.slice(0, BAL.laws);
-  const pacts = allPacts(laws);
+  const pacts = dealPacts(h, laws);
   const shiftQueue = shuffle(h, SHIFTS.map((s) => s.id));
   const s1 = Math.floor(rand(h) * 2 ** 31) + 1;
   const s2 = Math.floor(rand(h) * 2 ** 31) + 1;
@@ -187,20 +184,22 @@ export function newMatch(o: MatchOptions): MatchState {
   return m;
 }
 
-/** this match's Pacts: every set of pactSize strategies (35 sets of four), or the size a Law sets. The same every
- *  match: the Laws and Shifts are what change the best route. */
-export function allPacts(laws: string[]): number[] {
+/** deals this match's Pacts: distinct random sets of strategies, sized and counted by BAL and the Laws */
+export function dealPacts(h: { rng: number }, laws: string[]): number[] {
+  let combos = BAL.pactCombos;
   let size = BAL.pactSize;
   for (const id of laws) {
     const d = LAW_INDEX[id]?.deal;
+    if (d?.combos) combos += d.combos;
     if (d?.size) size = d.size;
   }
+  combos = Math.max(1, combos);
   size = Math.max(1, Math.min(NS, size));
   const out: number[] = [];
-  for (let mask = 1; mask < 1 << NS; mask++) {
-    let n = 0;
-    for (let v = mask; v; v &= v - 1) n++;
-    if (n === size) out.push(mask);
+  for (let tries = 0; out.length < combos && tries < 500; tries++) {
+    const picks = shuffle(h, Array.from({ length: NS }, (_, i) => i)).slice(0, size);
+    const mask = picks.reduce((a, s) => a | (1 << s), 0);
+    if (!out.includes(mask)) out.push(mask);
   }
   return out;
 }

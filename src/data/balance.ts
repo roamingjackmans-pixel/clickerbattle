@@ -25,14 +25,14 @@ export const BAL = {
   /** Laws (whole-match modifiers) per match */
   laws: 3,
 
-  // ---- Pacts (pacts.ts): every set of pactSize strategies is a Pact, in every match
+  // ---- Pacts (pacts.ts): dealt per match
+  /** how many Pacts each match deals */
+  pactCombos: 6,
   /** how many strategies each Pact spans */
   pactSize: 4,
-  /** Pacts show once you use this many strategies */
-  pactMinUsed: 2,
-  /** with N Pacts open to you (fixed when bought), each costs 1/N of its price. Together the N pay at most one full
-   *  Pact: tier t's bonus ×x is split so all N multiply to x ^ pactTaper[t] (N = 1 pays x in full). The taper
-   *  shrinks fewer strategies' share at the top tiers (tier VI: +60% against +80%), so going for four pays off */
+  /** a Pact pays its tier's bonus ×x in full when you use all its strategies; using a share s of them it pays
+   *  x ^ (s × pactTaper[t]): tier I about s of the bonus, less and less at the top (tier VI, two of four: +27%
+   *  against +80%), so filling out all four pays off */
   pactTaper: [1, 0.97, 0.93, 0.89, 0.84, 0.8, 0.75, 0.7] as number[],
   /** a Pact tier shows once you have laid this share of its price */
   pactShowAt: 0.25,

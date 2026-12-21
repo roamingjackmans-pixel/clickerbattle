@@ -608,7 +608,7 @@ export class GameScreen {
     const kept = pactsKept(m);
     const held = p.pacts.filter((k) => pactHolds(m, k, used, kept)).length;
     const broken = p.pacts.length - held;
-    this.set(this.q.get('pactNote')!, popcount(used) >= BAL.pactMinUsed || p.pacts.length ? `Pacts: ${held} holding${broken ? `, ${broken} broken` : ''} · ${open} open to you` : `Pacts open once you use ${BAL.pactMinUsed} strategies: pick 2-4`);
+    this.set(this.q.get('pactNote')!, used ? `Pacts: ${held} holding${broken ? `, ${broken} broken` : ''} · ${open} of ${m.pacts.length} open` : `${m.pacts.length} Pacts this match: pick 2-4 strategies`);
     const allowed = pactAllowed(m, p, used);
     for (let st = 0; st < NS; st++) {
       const c = this.stratEls[st]!;
@@ -649,7 +649,7 @@ export class GameScreen {
         const hit = pactImpact(m, p, i);
         const kids: (HTMLElement | string)[] = [el('img', { src: upIcon(i, 76), alt: '' })];
         if (hit.breaks) kids.push(el('span', { class: 'warn' }, '!'));
-        else if (hit.closes && popcount(used) >= BAL.pactMinUsed) kids.push(el('span', { class: 'warn soft' }, '−'));
+        else if (hit.closes && used) kids.push(el('span', { class: 'warn soft' }, '−'));
         return el('button', { class: `up p-${u.path}`, 'data-up': String(i), 'aria-label': u.name, style: u.strat >= 0 ? `background: ${STRATEGIES[u.strat]!.color}` : '', onclick: (e: MouseEvent) => this.upClick(e, `u${i}`, { k: 'up', i }), onmouseenter: () => (this.tipFor = { kind: 'u', i }), onmouseleave: () => (this.tipFor = null) }, kids);
       };
       // Shift+click moves a tile to the Locked zone below, where it can't be bought until Shift+clicked back
@@ -668,7 +668,7 @@ export class GameScreen {
       if (this.tipFor?.kind === 'k' && !pk.includes(this.tipFor.i as number)) this.tipFor = null;
     }
     for (const b of [...Array.from(ups.children), ...Array.from(lockedBox.children)] as HTMLElement[]) {
-      if (b.dataset.pact !== undefined) b.classList.toggle('no', pactCost(m, r, Number(b.dataset.pact), used) > p.bank);
+      if (b.dataset.pact !== undefined) b.classList.toggle('no', pactCost(r, Number(b.dataset.pact)) > p.bank);
       else if (b.dataset.up !== undefined) b.classList.toggle('no', upgradeCost(r, Number(b.dataset.up)) > p.bank);
     }
     // buildings
@@ -753,7 +753,7 @@ export class GameScreen {
         el('div', { class: 'fl' }, u.flavor),
       ];
       if (hit.breaks) html.push(el('div', { class: 'st bad' }, `Breaks ${hit.breaks} of your Pacts: they stop working.`));
-      if (hit.closes && popcount(usedMask(p.ups)) >= BAL.pactMinUsed) html.push(el('div', { class: 'st warn' }, `Closes ${hit.closes} of the ${openPacts(m, usedMask(p.ups))} Pacts open to you (the rest each pay more).`));
+      if (hit.closes) html.push(el('div', { class: 'st warn' }, `Closes ${hit.closes} of the ${openPacts(m, usedMask(p.ups))} Pacts still open to you.`));
       html.push(el('div', { class: 'st small' }, this.locked.has(`u${i}`) ? 'Locked: Shift+click to bring it back.' : 'Shift+click to lock it away so it can\'t be bought.'));
     } else if (t.kind === 'k') {
       const k = t.i as number;
@@ -761,14 +761,13 @@ export class GameScreen {
       const combo = m.pacts[pactCombo(k)] ?? 0;
       const used = usedMask(p.ups);
       const now = pactX(m, k, used);
-      const cost = pactCost(m, r, k, used);
-      const open = openPacts(m, used);
+      const cost = pactCost(r, k);
+      const share = popcount(used & combo) / Math.max(1, popcount(combo));
       html = [
         el('div', { class: 'path' }, `Pact · tier ${pactTier(k) + 1} of ${PACT_TIERS.length}`),
         el('div', { class: 't1' }, [el('span', {}, d.name), el('span', { class: `c ${cost > p.bank ? 'no' : ''}` }, fmt(cost, 'short'))]),
-        el('div', { class: 'fx' }, `All buildings lay ×${fmtX(now)}.`),
-        el('div', { class: 'st' }, open > 1 ? `${open} Pacts are open to you: each costs 1/${open}, and all ${open} of this tier together pay ×${fmtX(pactTierX(pactTier(k), open) ** open)}. With four strategies one Pact pays ×${fmtX(d.x)} alone, and the gap grows at the top tiers. Fixed once bought.` : `The only Pact open to you: full price, full bonus.`),
-        el('div', { class: 'st' }, `Spans: ${stratNames(combo)}.`),
+        el('div', { class: 'fx' }, `All buildings lay ×${fmtX(now)} now (×${fmtX(1 + (d.x - 1) * (r.pactPow ?? 1))} if you use all ${popcount(combo)} of its strategies).`),
+        el('div', { class: 'st' }, `Spans: ${stratNames(combo)}. You use ${popcount(used & combo)} of them${share < 1 && pactTier(k) > 0 ? ': the higher the tier, the more using all of them pays' : ''}.`),
         el('div', { class: 'st small' }, pactsKept(m) ? 'Ironclad Contracts: Pacts never break this match.' : 'Breaks if you buy an upgrade from any other strategy.'),
         el('div', { class: 'fl' }, d.flavor),
         el('div', { class: 'st small' }, this.locked.has(`k${k}`) ? 'Locked: Shift+click to bring it back.' : 'Shift+click to lock it away so it can\'t be bought.'),
@@ -784,7 +783,7 @@ export class GameScreen {
         el('div', { class: 'path' }, on ? 'Strategy · yours' : 'Strategy'),
         el('div', { class: 't1' }, [el('span', {}, d.name)]),
         el('div', { class: 'fx' }, d.desc),
-        el('div', { class: 'st' }, on ? `You use it. ${open} of the ${m.pacts.length} Pacts are open to you.` : used ? (after ? `With it, ${after} Pacts would be open to you (now ${open}).` : `No Pact spans it and everything you use: adding it shuts every Pact.`) : `${after} of the ${m.pacts.length} Pacts include it.`),
+        el('div', { class: 'st' }, on ? `You use it. ${open} of ${m.pacts.length} Pacts are still open to you.` : used ? `Adding it keeps ${after} of the ${open} Pacts open to you.` : `${after} of this match's ${m.pacts.length} Pacts include it.`),
       ];
       const allowed = pactAllowed(m, p, used);
       if (allowed !== null) {

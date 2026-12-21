@@ -1,8 +1,8 @@
 # CLAUDE.md — Clicker Battle
 
 A 1v1 Cookie-Clicker-style race during a platypus uprising: click a giant egg, buy 12 platypus buildings and 130
-upgrades in seven strategies, first to lay one trillion eggs wins (~30 min). All 35 Pacts (every set of four strategies)
-reward sticking to 2-4 strategies; three of fifty Laws and a new Shift every 5 minutes change the best route; eight sabotage powers
+upgrades in seven strategies, first to lay one trillion eggs wins (~30 min). Six Pacts per match reward sticking to
+2-4 strategies; three of fifty Laws and a new Shift every 5 minutes change the best route; eight sabotage powers
 cost a share of eggs laid. Desktop browser game: Vite + TypeScript, Canvas 2D for the egg and the field, DOM for the
 store and menus, no framework. Game id `cb`. Live at
 https://josephjackman.com/games/clickerbattle/. Accounts, friends, cloud stats and the 1v1 room relay are the shared

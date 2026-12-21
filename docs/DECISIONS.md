@@ -24,7 +24,7 @@
   strategies: Tap Army (clicking + flippers), Nana Network, Gold Rush, Tycoon (interest + thrift), Saboteur, Engineers
   (synergies) and Fancy Eggs. Building tier upgrades stay shared: splitting them by building made any strategy without
   the top buildings unplayable. Each strategy got a cheap opener so all can start in the first minute.
-- **D12 Pacts are the only thing that makes focus beat buying everything.** (Deal replaced by D17.) Each match dealt six random four-strategy
+- **D12 Pacts are the only thing that makes focus beat buying everything.** Each match deals six random four-strategy
   Pacts; a Pact is visible and working only while all your upgrades fit inside it. It pays its bonus × the share of
   its strategies you use, so 2 of 4 earn half and all 4 earn in full: pairs see more Pacts, fours get more upgrades.
   The deal is per match (not per Shift) so a plan can be made in the first minute; tiers appear in order so the store
@@ -43,7 +43,7 @@
   (first 1%, raised so it helps anyone clearly behind, not only a rout). It only
   starts once the leader has laid 10K, so the first seconds of a race never trigger it. It keeps a lopsided match
   (a beginner against Hard, a long sabotage streak) from feeling over; at 10× behind it rarely changes the winner.
-- **D17 Every Pact in every match.** Dealing six random Pacts often left a pair of strategies with no Pact at all
+- **D17 Every Pact in every match (undone by D20).** Dealing six random Pacts often left a pair of strategies with no Pact at all
   (Tap Army + Saboteur greyed out), and the owner wants the Laws and Shifts to be what changes each game. So all 35
   four-strategy sets are Pacts, always. With that many, a pair would see 10 ladders and a four just one, so price and
   pay split by how many are open to you (1/N each, fixed at purchase so you cannot buy cheap at two strategies and
@@ -55,6 +55,11 @@
   builds by rate × your bank (0.1% per upgrade), up to cap × eggs/s (one upgrade at 100 eggs/s: 50/s), so a big
   bank fills it in seconds and a small one slowly. Spending a share of the bank drains half that share of the meter,
   so Tycoon still means keeping a bank (without that it would be a free, permanent ×1.5 per upgrade).
-- **D19 Fewer strategies get less at the top Pact tiers.** Splitting each tier 1/N each let ten small Pacts compound
-  past one full Pact (tier VI: ×2.16 against ×1.8), so two strategies beat four. Now all the open Pacts of a tier
-  together pay x ^ taper (1 at tier I down to 0.7 at tier VIII): tier VI +60% against +80% for four strategies.
+- **D19 Fewer strategies get less at the top Pact tiers.** A Pact used with only some of its strategies paid that
+  share of every tier's bonus, so two strategies kept half the value all the way up. Now a share s pays x ^ (s ×
+  taper), the taper falling from 1 at tier I to 0.7 at tier VIII: two of four get about half at tier I but +27%
+  against +80% at tier VI, so filling out all four of a Pact's strategies is what the top tiers reward.
+- **D20 Back to six dealt Pacts.** All 35 Pacts every match (D17) made the store a wall of small Pact tiles and every
+  match the same; the owner asked for a few Pacts per run again. The deal of six (and the Laws that change it) is
+  back, with the old price and pay rules plus the D19 taper. Kept from D17: the green rings, and bots buying only
+  Pacts their whole plan fits in. Some pairs of strategies share no Pact in a given match; that is part of the deal.

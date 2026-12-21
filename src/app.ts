@@ -178,8 +178,8 @@ export class App {
           el('ul', { class: 'howto' }, [
             el('li', {}, 'Click the giant egg to lay eggs. Spend eggs on buildings (they lay eggs for you) and upgrades. First to lay one trillion eggs in all wins (spending never slows you down).'),
             el('li', {}, 'Every upgrade belongs to one of seven strategies: Tap Army, Nana Network, Gold Rush, Tycoon, Saboteur, Engineers and Fancy Eggs (building upgrades are shared by all of them). The strip above the upgrades shows which ones you use.'),
-            el('li', {}, 'Every set of four strategies is a Pact, in every match. Once you use two strategies, the Pacts that span all of yours appear: with two strategies 10 are open and with three 4, each at that share of the price, and together they pay at most what one full Pact pays with four strategies, less at the top tiers. A Pact\'s price and bonus are fixed when you buy it. Buy an upgrade from a strategy outside it and the Pact breaks. Pick 2 to 4 strategies and Pacts will carry you; buy everything and you get none.'),
-            el('li', {}, 'Each match has three Laws (from fifty) that last the whole race, and every five minutes a new Shift changes things again (you see it coming 30 seconds early). Laws can favour a strategy, change how many strategies a Pact spans, or reward staying focused.'),
+            el('li', {}, 'Each match deals six Pacts, each tied to four strategies. A Pact only shows up while every upgrade you own fits inside its four, and it pays more the more of its four you use: the top tiers pay far more with all four. Buy an upgrade from any other strategy and the Pact breaks. Pick 2 to 4 strategies and Pacts will carry you; buy everything and you get none.'),
+            el('li', {}, 'Each match has three Laws (from fifty) that last the whole race, and every five minutes a new Shift changes things again (you see it coming 30 seconds early). Laws can favour a strategy, change how many Pacts there are, or reward staying focused.'),
             el('li', {}, 'Golden eggs pop up now and then: click them fast for Lucky eggs, an Egg Rush, a Click Frenzy or a Building Boom.'),
             el('li', {}, 'Powers (keys 1–8) sabotage your rival: clamp their bill, shut their shop, jam their powers, mud-slide their buildings, steal eggs, hide their golden eggs in fog, hike their prices, or burrow down to block the next one. They unlock after 90 seconds, cost a share of the eggs you have laid, and share a cooldown.'),
             el('li', {}, `Far behind? While you have laid ${Math.round(BAL.underdogPct * 100)}% or less of your rival's eggs, the underdog bonus makes everything you lay ${Math.round((BAL.underdogX - 1) * 100)}% bigger until you catch up past it.`),
@@ -605,7 +605,7 @@ export class App {
   private lawsIntro(m: MatchState): void {
     const laws = m.laws.map((id) => LAW_INDEX[id]).filter((l) => !!l);
     if (!laws.length) return;
-    this.game?.banner(`Laws: ${laws.map((l) => l.name).join(' + ')}`, `${laws.map((l) => l.flavor).join(' · ')} · Pick 2-4 strategies: Pacts open once you use two.`, 'shift', BAL.countdownMs + 3500);
+    this.game?.banner(`Laws: ${laws.map((l) => l.name).join(' + ')}`, `${laws.map((l) => l.flavor).join(' · ')} · ${m.pacts.length} Pacts this match: pick 2-4 strategies.`, 'shift', BAL.countdownMs + 3500);
   }
 
   private leaveMatch(): void {
