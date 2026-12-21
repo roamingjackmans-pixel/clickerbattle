@@ -11,37 +11,37 @@ Minutes to lay one trillion eggs (mean of eight; * = some races passed the 150-m
 
 | # | Plan | Average person | Skilled person | Skilled: Pacts bought |
 | -: | :- | -: | -: | -: |
-| 1 | Tap Army + Engineers | 42.2 | 34.4 | 80 |
-| 2 | Best 4-strategy plan | 47.8 | 34.9 | 8 |
-| 3 | Best plan (any size) | 46.8 | 37.0 | 22.8 |
-| 4 | Best 3-strategy plan | 53.9 | 39.5 | 32 |
-| 5 | Best 2-strategy plan | 63.0 | 44.0 | 80 |
-| 6 | Everything (no Pacts) | 54.4 | 50.8 | 0.5 |
-| 7 | Tap Army + Saboteur | 67.8 | 53.3 | 80 |
-| 8 | Tap Army + Gold Rush | 66.2 | 54.4 | 80 |
-| 9 | Tap Army + Tycoon | 68.9 | 56.5 | 79 |
-| 10 | Tap Army + Nana Network | 66.0 | 56.9 | 80 |
-| 11 | Tap Army + Fancy Eggs | 68.8 | 57.6 | 80 |
-| 12 | Nana Network + Engineers | 69.9 | 59.2 | 80 |
-| 13 | Nana Network + Gold Rush | 76.8 | 62.6 | 78.8 |
-| 14 | Nana Network + Saboteur | 75.2 | 64.4 | 78.8 |
-| 15 | Nana Network + Fancy Eggs | 77.2 | 65.0 | 80 |
-| 16 | Nana Network + Tycoon | 77.1 | 66.0 | 78.8 |
-| 17 | Saboteur + Fancy Eggs | 83.1 | 67.1 | 80 |
-| 18 | Gold Rush + Saboteur | 84.2 | 67.1 | 78.8 |
-| 19 | Saboteur + Engineers | 81.6 | 67.4 | 80 |
-| 20 | Gold Rush + Engineers | 81.1 | 67.8 | 80 |
-| 21 | Gold Rush + Tycoon | 84.3 | 69.0 | 75.6 |
-| 22 | Gold Rush + Fancy Eggs | 81.7 | 69.2 | 79.9 |
-| 23 | Tycoon + Saboteur | 81.1 | 70.4 | 78.6 |
-| 24 | Tycoon + Fancy Eggs | 83.3 | 70.5 | 75.8 |
-| 25 | Tycoon + Engineers | 82.3 | 71.2 | 78.4 |
-| 26 | Engineers + Fancy Eggs | 82.8 | 71.4 | 80 |
-| 27 | Saboteur | 150.0* | 149.9* | 0 |
-| 28 | Tap Army | 150.0* | 150.0* | 0 |
-| 29 | Nana Network | 150.0* | 150.0* | 0 |
-| 30 | Gold Rush | 150.0* | 150.0* | 0 |
-| 31 | Tycoon | 150.0* | 150.0* | 0 |
+| 1 | Best 4-strategy plan | 47.6 | 35.4 | 8 |
+| 2 | Best plan (any size) | 45.0 | 37.0 | 8 |
+| 3 | Tap Army + Engineers | 53.6 | 43.6 | 80 |
+| 4 | Everything (no Pacts) | 48.8 | 44.4 | 0 |
+| 5 | Best 3-strategy plan | 59.6 | 44.9 | 32 |
+| 6 | Best 2-strategy plan | 74.2 | 55.0 | 80 |
+| 7 | Tap Army + Tycoon | 69.2 | 57.9 | 80 |
+| 8 | Tap Army + Saboteur | 79.9 | 63.3 | 80 |
+| 9 | Nana Network + Tycoon | 78.3 | 65.8 | 80 |
+| 10 | Tap Army + Gold Rush | 82.1 | 66.8 | 80 |
+| 11 | Tycoon + Saboteur | 83.1 | 68.2 | 80 |
+| 12 | Tycoon + Engineers | 82.0 | 70.1 | 80 |
+| 13 | Tycoon + Fancy Eggs | 83.3 | 70.4 | 80 |
+| 14 | Tap Army + Fancy Eggs | 86.3 | 70.6 | 80 |
+| 15 | Gold Rush + Tycoon | 84.7 | 70.7 | 79.3 |
+| 16 | Nana Network + Saboteur | 87.4 | 72.0 | 80 |
+| 17 | Nana Network + Gold Rush | 87.9 | 72.3 | 80 |
+| 18 | Tap Army + Nana Network | 84.7 | 72.6 | 80 |
+| 19 | Gold Rush + Saboteur | 94.8 | 73.7 | 80 |
+| 20 | Nana Network + Engineers | 87.2 | 74.0 | 80 |
+| 21 | Saboteur + Fancy Eggs | 93.7 | 75.9 | 80 |
+| 22 | Nana Network + Fancy Eggs | 91.3 | 77.2 | 80 |
+| 23 | Gold Rush + Fancy Eggs | 95.5 | 77.8 | 80 |
+| 24 | Saboteur + Engineers | 93.7 | 79.8 | 80 |
+| 25 | Gold Rush + Engineers | 100.9 | 79.8 | 80 |
+| 26 | Engineers + Fancy Eggs | 101.5 | 85.7 | 80 |
+| 27 | Tycoon | 150.0* | 149.2* | 0 |
+| 28 | Gold Rush | 150.0* | 149.6* | 0 |
+| 29 | Tap Army | 150.0* | 150.0* | 0 |
+| 30 | Nana Network | 150.0* | 150.0* | 0 |
+| 31 | Saboteur | 150.0* | 150.0* | 0 |
 | 32 | Best 1-strategy plan | 150.0* | 150.0* | 0 |
 | 33 | Engineers | 150.0* | 150.0* | 0 |
 | 34 | Fancy Eggs | 150.0* | 150.0* | 0 |

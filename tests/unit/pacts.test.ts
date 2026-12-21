@@ -1,7 +1,7 @@
 // Strategies and Pacts: what you see, what you pay, what breaks.
 import { describe, expect, it } from 'vitest';
 import { choosePlan, newBrain, runBots, SKILL } from '../../src/core/bot';
-import { availablePacts, openPacts, pactAllowed, pactCost, pactHolds, pactImpact, pactShare, popcount, rates, usedMask } from '../../src/core/econ';
+import { availablePacts, openPacts, pactAllowed, pactCost, pactHolds, pactImpact, pactTierX, popcount, rates, usedMask } from '../../src/core/econ';
 import { apply, step } from '../../src/core/sim';
 import { allPacts, newMatch, type MatchState } from '../../src/core/state';
 import { cleanIntent } from '../../src/game/session';
@@ -98,7 +98,7 @@ describe('Pacts in play', () => {
     expect(bank0 - p.bank).toBe(Math.ceil(PACT_TIERS[0]!.cost / 10));
     expect(p.pacts).toEqual([0]);
     expect(p.pactOpen).toEqual([10]);
-    const x1 = 1 + (PACT_TIERS[0]!.x - 1) * pactShare(10);
+    const x1 = pactTierX(0, 10);
     expect(rates(m, p).eps).toBeCloseTo(eps0 * x1);
     // a third strategy inside it (Gold Rush): it keeps paying what it was bought at; new ones cost a quarter
     p.ups.push(ofStrat(2));
@@ -112,17 +112,20 @@ describe('Pacts in play', () => {
     expect(pactHolds(m, 0, usedMask(p.ups))).toBe(false);
     expect(rates(m, p).eps).toBeCloseTo(eps0);
   });
-  it('2, 3 or 4 strategies: all the open Pacts together pay about one full Pact, a little more for fewer strategies', () => {
-    const total = (open: number): number => {
-      let v = 0;
-      for (const t of PACT_TIERS) v += open * Math.log(1 + (t.x - 1) * pactShare(open));
-      return v;
-    };
-    const one = total(1);
+  it('fewer strategies: all the open Pacts of a tier together pay at most one full Pact, less at the top tiers', () => {
+    const total = (t: number, open: number): number => pactTierX(t, open) ** open;
     for (const open of [4, 10]) {
-      expect(total(open) / one).toBeGreaterThan(0.95);
-      expect(total(open) / one).toBeLessThan(1.4);
+      expect(total(0, open)).toBeCloseTo(PACT_TIERS[0]!.x); // tier I: the same as one full Pact
+      for (let t = 1; t < PACT_TIERS.length; t++) {
+        expect(total(t, open)).toBeLessThan(PACT_TIERS[t]!.x);
+        // the share of the full bonus shrinks tier by tier
+        expect(Math.log(total(t, open)) / Math.log(PACT_TIERS[t]!.x)).toBeLessThan(Math.log(total(t - 1, open)) / Math.log(PACT_TIERS[t - 1]!.x) + 1e-9);
+      }
     }
+    // tier VI: about +60% against +80%
+    expect(total(5, 10)).toBeGreaterThan(1.55);
+    expect(total(5, 10)).toBeLessThan(1.65);
+    expect(pactTierX(5, 1)).toBeCloseTo(1.8);
   });
   it('the strategies you can still use are the ones every Pact you hold spans', () => {
     const m = fresh();

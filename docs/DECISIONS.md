@@ -50,3 +50,11 @@
   cash in at four). Pacts appear from the second strategy on, so the store is not flooded with 20 tiles after the
   first upgrade. Bots now buy only Pacts their whole plan fits in. Treaty Season and Cold War, which changed the Pact
   count, became Pact-price Laws. A green ring on the strategy row shows what every Pact you hold still allows.
+- **D18 Interest builds from the bank.** Interest used to be min(bank × rate, cap × eggs/s): once the bank passed
+  the knee it paid the cap whatever the bank, so it only ever tracked eggs/s. Now it is a meter: each second it
+  builds by rate × your bank (0.1% per upgrade), up to cap × eggs/s (one upgrade at 100 eggs/s: 50/s), so a big
+  bank fills it in seconds and a small one slowly. Spending a share of the bank drains half that share of the meter,
+  so Tycoon still means keeping a bank (without that it would be a free, permanent ×1.5 per upgrade).
+- **D19 Fewer strategies get less at the top Pact tiers.** Splitting each tier 1/N each let ten small Pacts compound
+  past one full Pact (tier VI: ×2.16 against ×1.8), so two strategies beat four. Now all the open Pacts of a tier
+  together pay x ^ taper (1 at tier I down to 0.7 at tier VIII): tier VI +60% against +80% for four strategies.

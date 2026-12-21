@@ -30,10 +30,10 @@ export const BAL = {
   pactSize: 4,
   /** Pacts show once you use this many strategies */
   pactMinUsed: 2,
-  /** with N Pacts open to you, each costs 1/N of its price and pays (1/N) ^ this of its bonus, fixed when bought:
-   *  2, 3 or 4 strategies all add up to about one full Pact (many small bonuses compound a little higher, which
-   *  keeps two or three strategies as good as four: npm run paths) */
-  pactShareExp: 1,
+  /** with N Pacts open to you (fixed when bought), each costs 1/N of its price. Together the N pay at most one full
+   *  Pact: tier t's bonus ×x is split so all N multiply to x ^ pactTaper[t] (N = 1 pays x in full). The taper
+   *  shrinks fewer strategies' share at the top tiers (tier VI: +60% against +80%), so going for four pays off */
+  pactTaper: [1, 0.97, 0.93, 0.89, 0.84, 0.8, 0.75, 0.7] as number[],
   /** a Pact tier shows once you have laid this share of its price */
   pactShowAt: 0.25,
 
@@ -69,9 +69,14 @@ export const BAL = {
   /** shared cooldown after you use any power */
   powerCooldownMs: 60_000,
 
-  // ---- bank interest (Billabong path): eggs/s = min(bank * rate, eps * cap)
+  // ---- bank interest (Billabong path): a meter of eggs/s. Each second it builds by rate × your bank, up to
+  // cap × your eggs/s; spending a share of your bank drains interestDrain × that share of it (step() in sim.ts)
   interestRate: 0,
   interestCap: 0,
+  /** spending a share of the bank drains this × that share of the interest meter */
+  interestDrain: 0.5,
+  /** bots keep a bank that would fill the interest meter in about this many seconds */
+  interestFillSecs: 30,
 };
 
 /** how many of each building the tier upgrades need, and their price as a multiple of the building's base cost */

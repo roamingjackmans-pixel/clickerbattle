@@ -1,7 +1,7 @@
 // The match screen: your egg and powers (left), the race, your rival and your platypuses (middle), the store
 // (right). DOM is built once; each frame only changes text and classes that actually changed.
 import { Sfx } from '../audio/sfx';
-import { availablePacts, availableUpgrades, buildingCost, buildingVisible, maxAffordable, openPacts, pactAllowed, pactCost, pactHolds, pactImpact, pactShare, pactsKept, pactX, popcount, powerCost, rates, totalOwned, upgradeCost, usedMask, type Rates } from '../core/econ';
+import { availablePacts, availableUpgrades, buildingCost, buildingVisible, maxAffordable, openPacts, pactAllowed, pactCost, pactHolds, pactImpact, pactsKept, pactTierX, pactX, popcount, powerCost, rates, totalOwned, upgradeCost, usedMask, type Rates } from '../core/econ';
 import { fmt, fmtRate, fmtTime } from '../core/format';
 import { powerBlock, powersOpenAt, type Event, type Intent } from '../core/sim';
 import type { MatchState, PlayerState } from '../core/state';
@@ -428,7 +428,7 @@ export class GameScreen {
     const r = rates(m, p);
     this.updateTop(m);
     this.set(this.q.get('myEggs')!, `${fmt(p.bank)} eggs`);
-    this.set(this.q.get('myEps')!, `per second: ${fmtRate(p.eps)}${r.interest > 0 ? ` (interest ${fmtRate(r.interest)})` : ''} · per click: ${fmtRate(r.perClick)}`);
+    this.set(this.q.get('myEps')!, `per second: ${fmtRate(p.eps)}${r.interestRate > 0 ? ` (interest ${fmtRate(r.interest)} of ${fmtRate(r.eps * r.interestCap)} max)` : ''} · per click: ${fmtRate(r.perClick)}`);
     this.updateStatus(m, p, r);
     this.updateRace(m, p, o);
     this.updateRival(m, o);
@@ -767,7 +767,7 @@ export class GameScreen {
         el('div', { class: 'path' }, `Pact · tier ${pactTier(k) + 1} of ${PACT_TIERS.length}`),
         el('div', { class: 't1' }, [el('span', {}, d.name), el('span', { class: `c ${cost > p.bank ? 'no' : ''}` }, fmt(cost, 'short'))]),
         el('div', { class: 'fx' }, `All buildings lay ×${fmtX(now)}.`),
-        el('div', { class: 'st' }, open > 1 ? `${open} Pacts are open to you, so each costs 1/${open} and pays ${Math.round(pactShare(open) * 1000) / 10}% of a full Pact (×${fmtX(1 + (d.x - 1) * (r.pactPow ?? 1))}). Use more strategies and fewer stay open, each worth more. Fixed once bought.` : `The only Pact open to you: full price, full bonus.`),
+        el('div', { class: 'st' }, open > 1 ? `${open} Pacts are open to you: each costs 1/${open}, and all ${open} of this tier together pay ×${fmtX(pactTierX(pactTier(k), open) ** open)}. With four strategies one Pact pays ×${fmtX(d.x)} alone, and the gap grows at the top tiers. Fixed once bought.` : `The only Pact open to you: full price, full bonus.`),
         el('div', { class: 'st' }, `Spans: ${stratNames(combo)}.`),
         el('div', { class: 'st small' }, pactsKept(m) ? 'Ironclad Contracts: Pacts never break this match.' : 'Breaks if you buy an upgrade from any other strategy.'),
         el('div', { class: 'fl' }, d.flavor),

@@ -41,7 +41,7 @@ one of seven strategies (the strip above the upgrades shows yours, with a count)
 | Tap Army | Clicking, Flipper | Clicks ×1.5/×1.3/×2, clicks also lay 0.3–1.2% of eggs/s; flippers and clicks +0.05 per non-flipper building, ×2…×4 |
 | Nana Network | Nana | Knitting Needles, one nana per building type (nanas ×2, that building +1% per nana), Union, Congress, Ascension |
 | Gold Rush | Golden egg | More golden eggs, longer stays, longer and bigger buffs |
-| Tycoon | Interest, Thrift | Bank interest (0.4–0.5% of bank/s, capped), cheaper buildings and upgrades, slower price growth |
+| Tycoon | Interest, Thrift | Bank interest: a meter of eggs/s that builds by 0.1% of your bank every second (each upgrade), up to 0.5–0.75× your eggs/s each; spending a share of the bank drains half that share, cheaper buildings and upgrades, slower price growth |
 | Saboteur | Sabotage | Cheaper, quicker, longer powers, armour, and Dojos ×2/×3 |
 | Engineers | Synergy | Pairs of buildings boost each other (+5% / +1% per one of the other), from Nana Treadmill up |
 | Fancy Eggs | Egg variety | All buildings +5% to +25% each |
@@ -52,9 +52,10 @@ one of seven strategies (the strip above the upgrades shows yours, with a count)
 - A Pact is a ladder of eight tiers (Pinky Swear … Eternal Pact, 2K to 150B eggs, all buildings ×1.2 … ×2.2). Tiers
   show in the store, one at a time and in order, once you use at least two strategies (`BAL.pactMinUsed`), only for
   Pacts that span every strategy you use, once you have laid a quarter of the price.
-- With N Pacts open to you (2 strategies: 10, 3: 4, 4: 1), each costs 1/N of its price and pays (1/N) ^
-  `BAL.pactShareExp` (1) of its bonus, fixed when you buy it (`PlayerState.pactOpen`). So 2, 3 or 4 strategies
-  all add up to about one full ladder; many small ones compound a little higher, which keeps 2-3 as good as 4.
+- With N Pacts open to you (2 strategies: 10, 3: 4, 4: 1), each costs 1/N of its price, fixed when you buy it
+  (`PlayerState.pactOpen`). Tier t's bonus ×x is split so all N together multiply to x ^ `BAL.pactTaper[t]`:
+  the same as one full Pact at tier I, then less and less (tier VI: +60% against +80%, tier VIII: +74% against
+  +120%). Four strategies (one Pact, in full) pay off most at the top.
 - Buy an upgrade from a strategy a Pact does not span and that Pact breaks (stops paying). Store tiles warn: red !
   breaks a Pact you own, orange − closes Pacts open to you. While you hold Pacts, the strategy row rings (green) the
   strategies every one of them spans: what you can still buy from without breaking any.

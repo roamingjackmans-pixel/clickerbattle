@@ -123,10 +123,10 @@ GOLD.forEach(([name, cost, req, fx, flavor], i) => add({ id: `g-${i}`, name, fla
 
 // ---- interest: Billabong Bank pays you for keeping a bank
 const BANK: [string, number, number, number, number, string][] = [
-  ['Savings Account', 1_000_000, 1, 0.004, 0.5, 'Your eggs, earning eggs.'],
-  ['Compound Interest', 30_000_000, 10, 0.004, 0.5, 'Interest on the interest on the eggs.'],
-  ['Platypus Reserve', 1_500_000_000, 25, 0.004, 0.75, 'Sets the egg rate for the whole creek.'],
-  ['Egg Bonds', 60_000_000_000, 40, 0.004, 0.75, 'Backed by the full faith of the uprising.'],
+  ['Savings Account', 1_000_000, 1, 0.001, 0.5, 'Your eggs, earning eggs.'],
+  ['Compound Interest', 30_000_000, 10, 0.001, 0.5, 'Interest on the interest on the eggs.'],
+  ['Platypus Reserve', 1_500_000_000, 25, 0.001, 0.75, 'Sets the egg rate for the whole creek.'],
+  ['Egg Bonds', 60_000_000_000, 40, 0.001, 0.75, 'Backed by the full faith of the uprising.'],
 ];
 BANK.forEach(([name, cost, n, rate, cap, flavor], i) => add({ id: `i-${i}`, name, flavor, path: 'bank', cost, req: { b: 5, n }, fx: [{ k: 'interest', rate, cap }], icon: 5 }));
 

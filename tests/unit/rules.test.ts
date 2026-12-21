@@ -46,6 +46,36 @@ describe('data', () => {
 });
 
 describe('economy', () => {
+  it('interest builds from the bank, faster with a bigger bank, up to a share of eggs/s; spending drains it', () => {
+    const run = (bank: number, secs: number): { m: ReturnType<typeof fresh>; interest: number; cap: number } => {
+      const m = fresh([]);
+      m.laws = ['hoarders']; // builds by 0.1% of the bank per second, up to 1x eggs/s
+      const p = m.players[0];
+      p.owned[2] = 10;
+      p.bank = p.iBank = bank;
+      for (let t = 0; t < secs * 1000; t += BAL.stepMs) {
+        step(m, BAL.stepMs);
+        p.bank = p.iBank = bank; // hold the bank still
+      }
+      const r = rates(m, p);
+      return { m, interest: r.interest, cap: r.eps * 1 };
+    };
+    const small = run(1_000, 10);
+    expect(small.interest).toBeCloseTo(1_000 * 0.001 * 10, 0); // ~10 eggs/s after 10 s
+    const big = run(2_000, 10);
+    expect(big.interest).toBeCloseTo(small.interest * 2, 0); // twice the bank, twice as fast
+    const capped = run(100_000, 10);
+    expect(capped.interest).toBeCloseTo(capped.cap); // never past the cap
+    const huge = run(1e9, 2);
+    expect(huge.interest).toBeCloseTo(huge.cap); // a huge bank tops it out almost at once
+    // spending half the bank drains a quarter of the meter (interestDrain 0.5)
+    const { m } = huge;
+    const p = m.players[0];
+    const before = p.interest;
+    p.bank = p.iBank / 2;
+    step(m, BAL.stepMs);
+    expect(p.interest).toBeLessThan(before * (1 - BAL.interestDrain * 0.5) + 0.001 * p.bank * (BAL.stepMs / 1000) + 1e-6);
+  });
   it('prices grow by BAL.costGrowth per building and bulk prices add up', () => {
     const m = fresh([]);
     const r = rates(m, m.players[0]);

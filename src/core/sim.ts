@@ -83,8 +83,20 @@ export function step(m: MatchState, dt = BAL.stepMs, events?: Event[]): void {
   for (let i = 0; i < 2; i++) {
     const p = m.players[i]!;
     const r = rates(m, p);
-    gain(p, (r.eps + r.interest) * sec);
-    p.eps = r.eps + r.interest;
+    // bank interest: spending a share of the bank since last step drains interestDrain × that share of the meter; then it builds
+    // by rate × bank per second, up to cap × eps
+    let interest = 0;
+    if (r.interestRate > 0) {
+      const before = p.iBank ?? 0;
+      let meter = p.interest ?? 0;
+      if (before > 0 && p.bank < before) meter *= 1 - BAL.interestDrain * (1 - Math.max(0, p.bank) / before);
+      meter = Math.min(meter + r.interestRate * Math.max(0, p.bank) * sec, r.eps * r.interestCap);
+      p.interest = meter;
+      interest = meter;
+    }
+    gain(p, (r.eps + interest) * sec);
+    p.iBank = p.bank;
+    p.eps = r.eps + interest;
     p.perClick = r.perClick;
     // golden eggs
     // Fog Bank hides golden eggs on screen; they still come and can still be caught

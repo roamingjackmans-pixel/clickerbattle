@@ -36,7 +36,7 @@ export type Effect =
   | { k: 'upCostMul'; x: number }
   /** price growth per building owned is this (the lowest one wins) */
   | { k: 'growth'; v: number }
-  /** bank interest: +rate of your bank per second, at most cap × your eggs per second */
+  /** bank interest: a meter of eggs/s that builds by rate × your bank each second, up to cap × your eggs/s */
   | { k: 'interest'; rate: number; cap: number }
   /** your powers cost ×x */
   | { k: 'powCost'; x: number }
@@ -105,7 +105,7 @@ export function describeEffect(e: Effect): string {
     case 'growth':
       return `Each building bought raises its price ${Math.round((e.v - 1) * 100)}% (normally ${Math.round((BAL.costGrowth - 1) * 100)}%)`;
     case 'interest':
-      return `Bank interest: +${pct(e.rate)} of your bank per second (up to ${e.cap}× your eggs/s)`;
+      return `Bank interest: builds by ${pct(e.rate)} of your bank every second, up to +${e.cap}× your eggs/s. The bigger your bank, the faster it fills; spending drains it by the share you spend`;
     case 'powCost':
       return `Your powers cost ${mul(e.x)}`;
     case 'powCd':

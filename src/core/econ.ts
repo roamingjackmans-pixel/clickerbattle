@@ -12,7 +12,7 @@ import type { MatchState, PlayerState } from './state';
 export interface Rates {
   /** eggs per second from buildings (with buffs), not counting interest */
   eps: number;
-  /** interest per second at the current bank */
+  /** interest per second now: the player's interest meter, at most interestCap × eps */
   interest: number;
   perClick: number;
   /** eggs per second each building of a type lays */
@@ -76,9 +76,12 @@ export function popcount(mask: number): number {
   return n;
 }
 
-/** with `open` Pacts open to a player, the share of a full Pact one of them pays: (1/open) ^ pactShareExp */
-export function pactShare(open: number): number {
-  return (1 / Math.max(1, open)) ** BAL.pactShareExp;
+/** what one tier-t Pact pays (all buildings ×this, before Pact Laws) when `open` Pacts were open to its buyer: the
+ *  full bonus with one open, otherwise a 1/open slice of x ^ pactTaper[t], so all of them together multiply to that */
+export function pactTierX(t: number, open: number): number {
+  const x = PACT_TIERS[t]?.x ?? 1;
+  if (open <= 1) return x;
+  return x ** ((BAL.pactTaper[t] ?? 1) / open);
 }
 
 /** what Pact tier k pays (all buildings ×this): its bonus × the share set by how many Pacts were open when it was
@@ -87,7 +90,7 @@ export function pactX(m: MatchState, k: number, used: number, kept = pactsKept(m
   if (!pactHolds(m, k, used, kept)) return 1;
   const d = PACT_TIERS[pactTier(k)];
   if (!d) return 1;
-  return 1 + (d.x - 1) * pactShare(open);
+  return pactTierX(pactTier(k), open);
 }
 
 /** every effect working on this player right now (upgrades, Pacts that hold, Laws, the Shift) */
@@ -273,7 +276,8 @@ export function rates(m: MatchState, p: PlayerState, extra?: Effect[], owned: nu
     each[b] = base * bMul[b]! * (1 + syn[b]! * synMul) * allMul * rush * slow * ud;
     eps += each[b]! * owned[b]!;
   }
-  const interest = interestRate > 0 ? Math.min(p.bank * interestRate, eps * interestCap) : 0;
+  // interest is a meter (PlayerState.interest) that builds from the bank in step(); it never pays over the cap
+  const interest = interestRate > 0 ? Math.min(p.interest ?? 0, eps * interestCap) : 0;
   // the flipper bonus on clicks is building output, so it runs at the game's speed like the buildings do
   const perClick = ((BAL.clickBase + clickAdd + fingerBonus * BAL.speed) * clickMul * ud + clickEps * eps) * frenzy;
   return {

@@ -54,6 +54,10 @@ export interface PlayerState {
   shieldUntil: number;
   /** Underdog bonus: at or under BAL.underdogPct of the rival's eggs laid */
   underdog: boolean;
+  /** bank interest meter, eggs/s: builds from the bank each step, capped by eps (econ.ts rates) */
+  interest: number;
+  /** the bank at the end of the last step: spending below it drains the meter by the same share */
+  iBank: number;
   powerReadyAt: number;
   powersUsed: number;
   /** anti-autoclicker window */
@@ -116,6 +120,8 @@ export function newPlayer(name: string, bot: BotLevel | null, rng: number): Play
     hits: [],
     shieldUntil: 0,
     underdog: false,
+    interest: 0,
+    iBank: 0,
     powerReadyAt: 0,
     powersUsed: 0,
     cpsT: 0,

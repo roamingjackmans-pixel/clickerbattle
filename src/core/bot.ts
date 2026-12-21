@@ -7,7 +7,7 @@ import { LAW_INDEX } from '../data/modifiers';
 import { POWERS } from '../data/powers';
 import { NS } from '../data/strategies';
 import { UPGRADES, type Path } from '../data/upgrades';
-import { availablePacts, availableUpgrades, buildingCost, buildingVisible, openPacts, pactCost, pactShare, pactX, popcount, powerCost, rates, upgradeCost, usedMask } from './econ';
+import { availablePacts, availableUpgrades, buildingCost, buildingVisible, openPacts, pactCost, pactTierX, pactX, popcount, powerCost, rates, upgradeCost, usedMask } from './econ';
 import { pactCombo } from '../data/pacts';
 import { next } from './rng';
 import { apply, powerBlock, step as stepRef, type Event } from './sim';
@@ -104,12 +104,11 @@ export function planScore(m: MatchState, mask: number): number {
     }
   }
   v += (PLAN.crowd * k * (k - 1)) / 2;
-  // every Pact spanning the whole plan pays a share set by how many such Pacts there are
+  // every Pact spanning the whole plan pays a slice set by how many such Pacts there are
   const open = k >= BAL.pactMinUsed ? openPacts(m, mask) : 0;
-  const share = pactShare(open);
   for (const combo of m.pacts) {
     if (k < BAL.pactMinUsed || (mask & ~combo) !== 0) continue;
-    for (let t = 0; t < PACT_X.length; t++) v += PLAN.pact * (PLAN.tierW[t] ?? 0) * Math.log(1 + (PACT_X[t]! - 1) * share * pow);
+    for (let t = 0; t < PACT_X.length; t++) v += PLAN.pact * (PLAN.tierW[t] ?? 0) * Math.log(1 + (pactTierX(t, open) - 1) * pow);
   }
   return v;
 }
@@ -182,8 +181,8 @@ function think(m: MatchState, pi: number, brain: Brain, sk: BotSkill, events?: E
   if (r.noBuy) return false;
   const clickIncome = sk.cps * r.perClick;
   const income = Math.max(1, r.eps + clickIncome + r.interest);
-  // keep a reserve when the bank pays interest
-  const reserve = r.interestRate > 0 ? Math.min(p.bank, ((r.interestCap * r.eps) / r.interestRate) * 0.2) : 0;
+  // keep a bank that fills the interest meter in about interestFillSecs (spending drains it)
+  const reserve = r.interestRate > 0 ? Math.min(p.bank, (r.interestCap * r.eps) / (r.interestRate * BAL.interestFillSecs)) : 0;
   type Cand = { cost: number; score: number; act: () => boolean };
   const cands: Cand[] = [];
   const noise = (): number => (sk.noise ? Math.exp((rnd(brain) * 2 - 1) * sk.noise) : 1);
