@@ -1,11 +1,11 @@
 // Strategy matrix: how long one player takes to lay a trillion eggs when they only buy upgrades from some of the
 // seven strategies (buildings and Pacts always allowed), as an average person and as a skilled one. No Laws, Shifts
-// on, no powers, no rival interference; each seed deals different Pacts. `npm run paths` runs it on 12 workers and
-// writes docs/balance/paths.md. PATHS_MODE=tune instead races every plan that fits a dealt Pact (calibration).
+// on, no powers, no rival interference; every match has all 35 Pacts. `npm run paths` runs it on 12 workers and
+// writes docs/balance/paths.md. PATHS_MODE=tune instead races every plan of 1-4 strategies (calibration).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { botStep, choosePlan, newBrain, planScore, type Brain, type BotSkill } from '../../src/core/bot';
 import { step } from '../../src/core/sim';
-import { dealPacts, newMatch, type MatchState } from '../../src/core/state';
+import { allPacts, newMatch, type MatchState } from '../../src/core/state';
 import { BAL } from '../../src/data/balance';
 import { NS, STRATEGIES } from '../../src/data/strategies';
 
@@ -35,11 +35,11 @@ export function plans(): Plan[] {
 export const SEEDS = [11, 23, 37, 41, 59, 67, 71, 83];
 const CAP_MS = 150 * 60_000;
 
-/** a fresh race with no Laws (and Pacts dealt as if there were none) */
+/** a fresh race with no Laws (and the Pacts of a match with none) */
 export function bareMatch(seed: number): MatchState {
   const m = newMatch({ seed, names: ['P', 'Idle'], bots: [null, null] });
   m.laws = [];
-  m.pacts = dealPacts({ rng: seed * 7919 + 1 }, []);
+  m.pacts = allPacts([]);
   if (process.env.PATHS_NOPACTS) m.pacts = [];
   return m;
 }

@@ -7,7 +7,8 @@ import { LAW_INDEX } from '../data/modifiers';
 import { POWERS } from '../data/powers';
 import { NS } from '../data/strategies';
 import { UPGRADES, type Path } from '../data/upgrades';
-import { availablePacts, availableUpgrades, buildingCost, buildingVisible, pactCost, pactX, popcount, powerCost, rates, upgradeCost, usedMask } from './econ';
+import { availablePacts, availableUpgrades, buildingCost, buildingVisible, openPacts, pactCost, pactShare, pactX, popcount, powerCost, rates, upgradeCost, usedMask } from './econ';
+import { pactCombo } from '../data/pacts';
 import { next } from './rng';
 import { apply, powerBlock, step as stepRef, type Event } from './sim';
 import type { BotLevel, MatchState } from './state';
@@ -42,7 +43,7 @@ export interface Brain {
   /** a favoured path (sims use it to test that every path reaches the finish) */
   style: Path | null;
   /** the strategies it buys upgrades from (bit mask over strategies.ts); null = everything; undefined = not
-   *  chosen yet (it plans at its first think, from the dealt Pacts and the Laws) */
+   *  chosen yet (it plans at its first think, from the Pacts and the Laws) */
   plan?: number | null;
   /** sims: plan with exactly this many strategies */
   planSize?: number;
@@ -103,9 +104,11 @@ export function planScore(m: MatchState, mask: number): number {
     }
   }
   v += (PLAN.crowd * k * (k - 1)) / 2;
+  // every Pact spanning the whole plan pays a share set by how many such Pacts there are
+  const open = k >= BAL.pactMinUsed ? openPacts(m, mask) : 0;
+  const share = pactShare(open);
   for (const combo of m.pacts) {
-    if ((mask & ~combo) !== 0) continue;
-    const share = (k / Math.max(1, popcount(combo))) ** BAL.pactShareExp;
+    if (k < BAL.pactMinUsed || (mask & ~combo) !== 0) continue;
     for (let t = 0; t < PACT_X.length; t++) v += PLAN.pact * (PLAN.tierW[t] ?? 0) * Math.log(1 + (PACT_X[t]! - 1) * share * pow);
   }
   return v;
@@ -210,7 +213,9 @@ function think(m: MatchState, pi: number, brain: Brain, sk: BotSkill, events?: E
   }
   const used = usedMask(p.ups);
   for (const k of availablePacts(m, p, used)) {
-    const cost = pactCost(r, k);
+    // only Pacts its whole plan fits in: any other breaks once it buys from the rest of its plan
+    if (brain.plan != null && (brain.plan & ~(m.pacts[pactCombo(k)] ?? 0)) !== 0) continue;
+    const cost = pactCost(m, r, k, used);
     if (cost > p.bank * 20 + income * 600) continue;
     const d2 = incomeWith([{ k: 'pact', x: pactX(m, k, used) }]) - base;
     if (d2 <= 0) continue;

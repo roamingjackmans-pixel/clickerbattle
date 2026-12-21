@@ -25,12 +25,14 @@ export const BAL = {
   /** Laws (whole-match modifiers) per match */
   laws: 3,
 
-  // ---- Pacts (pacts.ts): dealt per match
-  /** how many Pacts each match deals */
-  pactCombos: 6,
+  // ---- Pacts (pacts.ts): every set of pactSize strategies is a Pact, in every match
   /** how many strategies each Pact spans */
   pactSize: 4,
-  /** a Pact pays (its bonus) × (share of its strategies you use) ^ this: using all four pays in full */
+  /** Pacts show once you use this many strategies */
+  pactMinUsed: 2,
+  /** with N Pacts open to you, each costs 1/N of its price and pays (1/N) ^ this of its bonus, fixed when bought:
+   *  2, 3 or 4 strategies all add up to about one full Pact (many small bonuses compound a little higher, which
+   *  keeps two or three strategies as good as four: npm run paths) */
   pactShareExp: 1,
   /** a Pact tier shows once you have laid this share of its price */
   pactShowAt: 0.25,

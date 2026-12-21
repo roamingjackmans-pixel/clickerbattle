@@ -76,15 +76,18 @@ export function popcount(mask: number): number {
   return n;
 }
 
-/** what Pact tier k pays (all buildings ×this) to a player using these strategies: its full bonus when they use
- *  every strategy it spans, less the fewer they use (the share of its strategies, squared), nothing once it breaks */
-export function pactX(m: MatchState, k: number, used: number, kept = pactsKept(m)): number {
+/** with `open` Pacts open to a player, the share of a full Pact one of them pays: (1/open) ^ pactShareExp */
+export function pactShare(open: number): number {
+  return (1 / Math.max(1, open)) ** BAL.pactShareExp;
+}
+
+/** what Pact tier k pays (all buildings ×this): its bonus × the share set by how many Pacts were open when it was
+ *  bought (`open`; for one not bought yet, how many are open now), nothing once it breaks */
+export function pactX(m: MatchState, k: number, used: number, kept = pactsKept(m), open = openPacts(m, used)): number {
   if (!pactHolds(m, k, used, kept)) return 1;
-  const combo = m.pacts[pactCombo(k)]!;
   const d = PACT_TIERS[pactTier(k)];
   if (!d) return 1;
-  const share = popcount(used & combo) / Math.max(1, popcount(combo));
-  return 1 + (d.x - 1) * share ** BAL.pactShareExp;
+  return 1 + (d.x - 1) * pactShare(open);
 }
 
 /** every effect working on this player right now (upgrades, Pacts that hold, Laws, the Shift) */
@@ -93,8 +96,8 @@ export function effectsOf(m: MatchState, p: PlayerState, extra?: Effect[], used 
   for (const i of p.ups) fx.push(...(UPGRADES[i]?.fx ?? []));
   if (p.pacts.length) {
     const kept = pactsKept(m);
-    for (const k of p.pacts) {
-      const x = pactX(m, k, used, kept);
+    for (let j = 0; j < p.pacts.length; j++) {
+      const x = pactX(m, p.pacts[j]!, used, kept, p.pactOpen?.[j] ?? openPacts(m, used));
       if (x > 1) fx.push({ k: 'pact', x });
     }
   }
@@ -330,22 +333,24 @@ export function upgradeCost(r: Rates, i: number): number {
   return Math.ceil(u.cost * r.upCostMul * (u.strat >= 0 ? (r.stratCost[u.strat] ?? 1) : 1));
 }
 
-export function pactCost(r: Rates, k: number): number {
-  return Math.ceil((PACT_TIERS[pactTier(k)]?.cost ?? Infinity) * r.pactCost);
+/** price of Pact tier k to a player using these strategies: its price / the number of Pacts open to them */
+export function pactCost(m: MatchState, r: Rates, k: number, used: number): number {
+  return Math.ceil(((PACT_TIERS[pactTier(k)]?.cost ?? Infinity) * r.pactCost) / Math.max(1, openPacts(m, used)));
 }
 
-/** Pact tiers this player can see in the store: the Pact spans every strategy they use (at least one), and they
- *  have laid a share of the price. One tier of each Pact at a time, in order; cheapest first. */
+/** Pact tiers this player can see in the store: they use at least pactMinUsed strategies, the Pact spans all of
+ *  them, and they have laid a share of its price. One tier of each Pact at a time, in order; cheapest first. */
 export function availablePacts(m: MatchState, p: PlayerState, used = usedMask(p.ups)): number[] {
   const out: number[] = [];
-  if (!used) return out;
+  if (popcount(used) < BAL.pactMinUsed) return out;
+  const open = Math.max(1, openPacts(m, used));
   for (let c = 0; c < m.pacts.length; c++) {
     const combo = m.pacts[c]!;
     if ((used & ~combo) !== 0) continue;
     for (let t = 0; t < NPT; t++) {
       const k = c * NPT + t;
       if (p.pacts.includes(k)) continue;
-      if (p.made >= PACT_TIERS[t]!.cost * BAL.pactShowAt) out.push(k);
+      if (p.made >= (PACT_TIERS[t]!.cost / open) * BAL.pactShowAt) out.push(k);
       break;
     }
   }
@@ -366,6 +371,18 @@ export function pactImpact(m: MatchState, p: PlayerState, i: number): { breaks: 
   let closes = 0;
   for (const combo of m.pacts) if ((used & ~combo) === 0 && (after & ~combo) !== 0) closes++;
   return { breaks, closes };
+}
+
+/** the strategies every Pact this player holds spans (what they can still buy from without breaking one), or
+ *  null when they hold none, or Pacts can't break this match */
+export function pactAllowed(m: MatchState, p: PlayerState, used = usedMask(p.ups)): number | null {
+  if (pactsKept(m)) return null;
+  let mask: number | null = null;
+  for (const k of p.pacts) {
+    if (!pactHolds(m, k, used, false)) continue;
+    mask = (mask ?? (1 << NS) - 1) & (m.pacts[pactCombo(k)] ?? 0);
+  }
+  return mask;
 }
 
 /** how many of the dealt Pacts are still open to a player who uses these strategies */

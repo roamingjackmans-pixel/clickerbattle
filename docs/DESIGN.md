@@ -46,16 +46,19 @@ one of seven strategies (the strip above the upgrades shows yours, with a count)
 | Fancy Eggs | Egg variety | All buildings +5% to +25% each |
 
 ## Pacts (`src/data/pacts.ts`, numbers `PACT_*` in balance.ts)
-- Each match deals six Pacts (`BAL.pactCombos`), each a random set of four strategies (`BAL.pactSize`). Both players
-  get the same deal.
-- A Pact is a ladder of eight tiers (Pinky Swear … Eternal Pact, 2K to 150B eggs, all buildings ×1.2 … ×2.2). A tier
-  shows in the store, one at a time and in order, only while every upgrade you own belongs to that Pact's strategies,
-  you use at least one of them, and you have laid a quarter of its price.
-- It pays its bonus × the share of its strategies you use (2 of 4: half). Buy an upgrade from any other strategy and
-  every Pact that does not span it breaks (stops paying). Store tiles warn: red ! breaks a Pact you own, orange −
-  closes Pacts still open to you.
-- Result (`docs/balance/paths.md`, skilled player alone): a well-picked 3–4 strategy plan ~36 min, a 2-strategy plan
-  ~42, buying everything (no Pacts) ~49.
+- Every match has every Pact: all 35 sets of four strategies (`BAL.pactSize`; Grand Coalition makes it 21 sets of
+  five, Tight-Knit 35 sets of three). No random deal: the Laws and Shifts change the route.
+- A Pact is a ladder of eight tiers (Pinky Swear … Eternal Pact, 2K to 150B eggs, all buildings ×1.2 … ×2.2). Tiers
+  show in the store, one at a time and in order, once you use at least two strategies (`BAL.pactMinUsed`), only for
+  Pacts that span every strategy you use, once you have laid a quarter of the price.
+- With N Pacts open to you (2 strategies: 10, 3: 4, 4: 1), each costs 1/N of its price and pays (1/N) ^
+  `BAL.pactShareExp` (1) of its bonus, fixed when you buy it (`PlayerState.pactOpen`). So 2, 3 or 4 strategies
+  all add up to about one full ladder; many small ones compound a little higher, which keeps 2-3 as good as 4.
+- Buy an upgrade from a strategy a Pact does not span and that Pact breaks (stops paying). Store tiles warn: red !
+  breaks a Pact you own, orange − closes Pacts open to you. While you hold Pacts, the strategy row rings (green) the
+  strategies every one of them spans: what you can still buy from without breaking any.
+- Result (`docs/balance/paths.md`, skilled player alone): best plan of 4 ~35 min, of 3 ~40, of 2 ~44 (the best pair,
+  Tap Army + Engineers, ~34), buying everything (no Pacts) ~51. One strategy alone opens no Pacts and does not finish.
 
 ## Laws (three of fifty per match, different groups) and Shifts (every 5 min, shown 30 s early)
 50 Laws and 19 Shifts (`src/data/modifiers.ts`), all made of the same effects as upgrades: Click Revolution, Tap Tax,
@@ -63,7 +66,7 @@ Nanas Rule, Gold Rush, Gold Embargo, Golden Touch, Flipper Fever, Inflation, Mas
 Shots, Peace Accord, Big/Small Is Beautiful, Middle Class Boom, Synergy Season, Upgrade Famine/Fair; one per
 strategy at half price (Army Day, Knitting Circle, Gold Standard, Tax Break, Saboteurs' Guild, Engineering Expo, Egg
 Fair); focus Laws (Specialists' Charter, Rule of Three, Jack of All Trades); Pact Laws (Grand Coalition: Pacts span
-five; Tight-Knit: three, two more of them; Treaty Season; Cold War; Blood Oath; Ironclad Contracts: never break;
+five; Tight-Knit: three; Treaty Season: Pacts 25% off and +25%, upgrades +25%; Cold War: Pacts +50%, powers half price; Blood Oath; Ironclad Contracts: never break;
 Diplomatic Discount; Red Tape; Fair Trade); and more (Early Birds, Mechanised Uprising, Divine Right, Cottage
 Industry, Golden Age, Overtime, Easy Money, Flipper Union, Stock Split, Iron Fist, Shell Shock, Lone Wolves, Nana
 Strike). Each Law says which strategies it helps or hurts. Shifts include
@@ -87,9 +90,9 @@ starts a shared 60 s cooldown.
 
 ## Computer rivals
 Easy 4 clicks/s, sees half the golden eggs, sloppy buys. Normal 7 clicks/s, 85% of golden eggs, good buys. Hard
-10 clicks/s, near-perfect buys, sabotages more. At their first think they pick a plan of strategies from the dealt
+10 clicks/s, near-perfect buys, sabotages more. At their first think they pick a plan of strategies from the
 Pacts and the Laws (`planScore` in `src/core/bot.ts`, fitted to `npm run paths`; Easy buys everything half the
-time), then buy by payback time inside it, Pacts included. They use powers now and then.
+time), then buy by payback time inside it, Pacts their whole plan fits in included. They use powers now and then.
 
 ## Online
 Shoallhell room relay, 2 seats. Host runs the rules at 10 steps/s and sends the whole state every 200 ms; the guest

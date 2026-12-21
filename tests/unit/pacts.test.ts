@@ -1,27 +1,25 @@
 // Strategies and Pacts: what you see, what you pay, what breaks.
 import { describe, expect, it } from 'vitest';
 import { choosePlan, newBrain, runBots, SKILL } from '../../src/core/bot';
-import { availablePacts, pactHolds, pactImpact, pactX, popcount, rates, usedMask } from '../../src/core/econ';
+import { availablePacts, openPacts, pactAllowed, pactCost, pactHolds, pactImpact, pactShare, popcount, rates, usedMask } from '../../src/core/econ';
 import { apply, step } from '../../src/core/sim';
-import { dealPacts, newMatch, type MatchState } from '../../src/core/state';
+import { allPacts, newMatch, type MatchState } from '../../src/core/state';
 import { cleanIntent } from '../../src/game/session';
 import { BAL } from '../../src/data/balance';
 import { LAWS } from '../../src/data/modifiers';
-import { NPT, PACT_TIERS } from '../../src/data/pacts';
+import { NPT, PACT_TIERS, pactCombo } from '../../src/data/pacts';
 import { NS, STRATEGIES } from '../../src/data/strategies';
 import { UPGRADES, UPGRADE_INDEX } from '../../src/data/upgrades';
 
-const TAP = 0;
 const fresh = (): MatchState => {
   const m = newMatch({ seed: 42, names: ['A', 'B'], bots: [null, null], laws: ['peace-accord'] });
   m.laws = [];
   while (m.phase === 'countdown') step(m);
   return m;
 };
-/** a Pact with Tap Army in it and one without, for a hand-made deal */
-const deal = (m: MatchState): void => {
-  m.pacts = [0b0001111, 0b1111000, 0b0110011];
-};
+const ofStrat = (st: number): number => UPGRADES.findIndex((u) => u.strat === st);
+const TAP = UPGRADE_INDEX['c-0']!;
+const NANA = UPGRADE_INDEX['n-needles']!;
 
 describe('strategies', () => {
   it('every specialty upgrade has one of seven strategies; building tiers are shared', () => {
@@ -40,101 +38,138 @@ describe('strategies', () => {
   });
 });
 
-describe('dealing Pacts', () => {
-  it('deals distinct four-strategy Pacts, and Laws change the count and size', () => {
-    for (let s = 1; s < 40; s++) {
-      const ps = dealPacts({ rng: s }, []);
-      expect(ps.length).toBe(BAL.pactCombos);
-      expect(new Set(ps).size).toBe(ps.length);
-      for (const c of ps) expect(popcount(c)).toBe(BAL.pactSize);
-    }
-    expect(dealPacts({ rng: 5 }, ['grand-coalition']).every((c) => popcount(c) === 5)).toBe(true);
-    const tight = dealPacts({ rng: 5 }, ['tight-knit']);
-    expect(tight.length).toBe(BAL.pactCombos + 2);
+describe('every Pact, every match', () => {
+  it('all 35 sets of four strategies, the same every match; size Laws change the size', () => {
+    const ps = allPacts([]);
+    expect(ps.length).toBe(35);
+    expect(new Set(ps).size).toBe(35);
+    for (const c of ps) expect(popcount(c)).toBe(BAL.pactSize);
+    for (let s = 1; s < 10; s++) expect(newMatch({ seed: s, names: ['A', 'B'], bots: [null, null], laws: ['peace-accord'] }).pacts).toEqual(ps);
+    const big = allPacts(['grand-coalition']);
+    expect(big.length).toBe(21);
+    expect(big.every((c) => popcount(c) === 5)).toBe(true);
+    const tight = allPacts(['tight-knit']);
+    expect(tight.length).toBe(35);
     expect(tight.every((c) => popcount(c) === 3)).toBe(true);
-    expect(dealPacts({ rng: 5 }, ['cold-war']).length).toBe(BAL.pactCombos - 2);
+  });
+  it('any two to four strategies always share Pacts: 10, 4 or 1 of them', () => {
+    expect(openPacts(fresh(), 0b0010001)).toBe(10); // Tap Army + Saboteur
+    expect(openPacts(fresh(), 0b0010011)).toBe(4);
+    expect(openPacts(fresh(), 0b0110011)).toBe(1);
+    expect(openPacts(fresh(), 0b0111011)).toBe(0);
   });
 });
 
 describe('Pacts in play', () => {
-  it('only show once you use a strategy they span, and have laid enough', () => {
+  it('only show once you use two strategies they span, and have laid enough', () => {
     const m = fresh();
-    deal(m);
     const p = m.players[0];
     p.made = 1e6;
     expect(availablePacts(m, p)).toEqual([]);
-    p.ups.push(UPGRADE_INDEX['c-0']!); // Tap Army
+    p.ups.push(TAP);
+    expect(availablePacts(m, p)).toEqual([]);
+    p.ups.push(NANA);
     const ks = availablePacts(m, p);
-    // Pacts 0 and 2 span Tap Army; Pact 1 does not
-    expect(ks.sort()).toEqual([0 * NPT, 2 * NPT]);
+    expect(ks.length).toBe(10);
+    for (const k of ks) expect(m.pacts[pactCombo(k)]! & 0b11).toBe(0b11);
     p.made = 0;
     expect(availablePacts(m, p)).toEqual([]);
   });
   it('a shared building upgrade never closes or breaks a Pact', () => {
     const m = fresh();
-    deal(m);
     const p = m.players[0];
-    p.ups.push(UPGRADE_INDEX['c-0']!);
+    p.ups.push(TAP, NANA);
     p.pacts.push(0);
+    p.pactOpen.push(10);
     expect(pactImpact(m, p, UPGRADE_INDEX['t-flipper-0']!)).toEqual({ breaks: 0, closes: 0 });
   });
-  it('can be bought, pay more the more of their strategies you use, and break outside them', () => {
+  it('price and pay split by how many are open, fixed when bought; buying outside breaks it', () => {
     const m = fresh();
-    deal(m);
     const p = m.players[0];
-    p.ups.push(UPGRADE_INDEX['c-0']!); // Tap Army only
+    p.ups.push(TAP, NANA); // 10 Pacts open
     p.made = p.bank = 1e7;
-    const before = rates(m, p).eps + 1;
     p.owned[1] = 10;
-    const eps0 = rates(m, p).eps;
+    const used = usedMask(p.ups);
+    const r = rates(m, p);
+    expect(pactCost(m, r, 0, used)).toBe(Math.ceil(PACT_TIERS[0]!.cost / 10));
+    const eps0 = r.eps;
+    const bank0 = p.bank;
     expect(apply(m, 0, { k: 'pact', i: 0 })).toBe(true);
+    expect(bank0 - p.bank).toBe(Math.ceil(PACT_TIERS[0]!.cost / 10));
     expect(p.pacts).toEqual([0]);
-    const x1 = pactX(m, 0, usedMask(p.ups));
-    expect(x1).toBeGreaterThan(1);
-    expect(x1).toBeLessThan(PACT_TIERS[0]!.x);
+    expect(p.pactOpen).toEqual([10]);
+    const x1 = 1 + (PACT_TIERS[0]!.x - 1) * pactShare(10);
     expect(rates(m, p).eps).toBeCloseTo(eps0 * x1);
-    // a second strategy inside the Pact (Nana Network) raises it
-    p.ups.push(UPGRADE_INDEX['n-needles']!);
-    expect(pactX(m, 0, usedMask(p.ups))).toBeGreaterThan(x1);
+    // a third strategy inside it (Gold Rush): it keeps paying what it was bought at; new ones cost a quarter
+    p.ups.push(ofStrat(2));
+    expect(openPacts(m, usedMask(p.ups))).toBe(4);
+    expect(rates(m, p).eps).toBeCloseTo(eps0 * x1);
+    expect(pactCost(m, rates(m, p), 1, usedMask(p.ups))).toBe(Math.ceil(PACT_TIERS[1]!.cost / 4));
     // buying outside it (Saboteur) breaks it, and says so
-    const sab = UPGRADES.findIndex((u) => u.strat === 4);
+    const sab = ofStrat(4);
     expect(pactImpact(m, p, sab).breaks).toBe(1);
-    const ev: { kind: string }[] = [];
-    p.made = 1e9;
-    p.bank = 1e9;
     p.ups.push(sab);
     expect(pactHolds(m, 0, usedMask(p.ups))).toBe(false);
-    expect(pactX(m, 0, usedMask(p.ups))).toBe(1);
-    void ev;
-    void before;
+    expect(rates(m, p).eps).toBeCloseTo(eps0);
+  });
+  it('2, 3 or 4 strategies: all the open Pacts together pay about one full Pact, a little more for fewer strategies', () => {
+    const total = (open: number): number => {
+      let v = 0;
+      for (const t of PACT_TIERS) v += open * Math.log(1 + (t.x - 1) * pactShare(open));
+      return v;
+    };
+    const one = total(1);
+    for (const open of [4, 10]) {
+      expect(total(open) / one).toBeGreaterThan(0.95);
+      expect(total(open) / one).toBeLessThan(1.4);
+    }
+  });
+  it('the strategies you can still use are the ones every Pact you hold spans', () => {
+    const m = fresh();
+    const p = m.players[0];
+    p.ups.push(TAP, NANA);
+    expect(pactAllowed(m, p)).toBeNull();
+    const a = m.pacts.findIndex((c) => c === 0b0001111);
+    const b = m.pacts.findIndex((c) => c === 0b0110011);
+    p.pacts.push(a * NPT);
+    p.pactOpen.push(10);
+    expect(pactAllowed(m, p)).toBe(0b0001111);
+    p.pacts.push(b * NPT);
+    p.pactOpen.push(10);
+    expect(pactAllowed(m, p)).toBe(0b0000011); // only Tap Army and Nana Network are in both
+    m.laws = ['ironclad'];
+    expect(pactAllowed(m, p)).toBeNull();
   });
   it('Ironclad Contracts keep broken Pacts working', () => {
     const m = fresh();
-    deal(m);
     m.laws = ['ironclad'];
     const p = m.players[0];
-    p.ups.push(UPGRADE_INDEX['c-0']!, UPGRADES.findIndex((u) => u.strat === 4));
+    p.ups.push(TAP, NANA, ofStrat(4), ofStrat(5), ofStrat(6));
     p.pacts.push(0);
+    p.pactOpen.push(10);
     expect(pactHolds(m, 0, usedMask(p.ups))).toBe(true);
   });
   it('a hidden or bogus Pact cannot be bought', () => {
     const m = fresh();
-    deal(m);
     const p = m.players[0];
     p.made = p.bank = 1e12;
     expect(apply(m, 0, { k: 'pact', i: 0 })).toBe(false); // no strategy yet
-    p.ups.push(UPGRADE_INDEX['c-0']!);
-    expect(apply(m, 0, { k: 'pact', i: NPT })).toBe(false); // Pact 1 has no Tap Army
+    p.ups.push(TAP);
+    expect(apply(m, 0, { k: 'pact', i: 0 })).toBe(false); // one strategy: none open yet
+    p.ups.push(NANA);
+    const noTap = m.pacts.findIndex((c) => !(c & 1));
+    expect(apply(m, 0, { k: 'pact', i: noTap * NPT })).toBe(false); // has no Tap Army
     expect(apply(m, 0, { k: 'pact', i: 1 })).toBe(false); // tier II before tier I
     expect(apply(m, 0, { k: 'pact', i: -1 })).toBe(false);
     expect(apply(m, 0, { k: 'pact', i: 9999 })).toBe(false);
+    expect(apply(m, 0, { k: 'pact', i: 0 })).toBe(true);
     expect(cleanIntent({ k: 'pact', i: '3' })).toEqual({ k: 'pact', i: 0 });
     expect(cleanIntent({ k: 'pact', i: 3 })).toEqual({ k: 'pact', i: 3 });
   });
 });
 
 describe('bots and Pacts', () => {
-  it('plan 2-4 strategies inside a dealt Pact, stick to them, and buy Pacts', () => {
+  it('plan 2-4 strategies, stick to them, and buy only Pacts their whole plan fits in', () => {
     let pactsBought = 0;
     for (let s = 1; s <= 6; s++) {
       const m = newMatch({ seed: s * 13, names: ['A', 'B'], bots: ['hard', 'hard'] });
@@ -143,12 +178,12 @@ describe('bots and Pacts', () => {
       expect(plan).not.toBeNull();
       expect(popcount(plan!)).toBeGreaterThanOrEqual(2);
       expect(popcount(plan!)).toBeLessThanOrEqual(4);
-      expect(m.pacts.some((c) => (plan! & ~c) === 0)).toBe(true);
       const brains: [typeof b, typeof b] = [newBrain('hard', s), newBrain('hard', s + 1)];
       runBots(m, brains, 12 * 60_000);
       const p = m.players[0];
       expect((usedMask(p.ups) & ~brains[0].plan!) === 0).toBe(true);
       pactsBought += p.pacts.length;
+      for (const k of p.pacts) expect((brains[0].plan! & ~m.pacts[pactCombo(k)]!) === 0).toBe(true);
     }
     expect(pactsBought).toBeGreaterThan(0);
   });

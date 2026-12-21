@@ -1,7 +1,7 @@
 // Laws last the whole match (three per match, from these fifty). Shifts arrive every five minutes and replace the
 // last Shift. `group` keeps two Laws from cancelling each other out (never two from the same group). `favors` and
 // `avoid` name the strategies (strategies.ts) a Law helps or hurts: the store shows it and bots plan around it.
-// `deal` changes how this match deals its Pacts (pacts.ts).
+// `deal.size` changes how many strategies each Pact spans (pacts.ts).
 import type { Effect } from './effects';
 
 export interface ModDef {
@@ -12,8 +12,8 @@ export interface ModDef {
   fx: Effect[];
   favors?: number[];
   avoid?: number[];
-  /** Pacts dealt: extra (or fewer) Pacts, and how many strategies each spans */
-  deal?: { combos?: number; size?: number };
+  /** how many strategies each Pact spans this match */
+  deal?: { size?: number };
 }
 
 const range = (from: number, to: number, x: number): Effect[] => Array.from({ length: to - from + 1 }, (_, i) => ({ k: 'bMul', b: from + i, x }) as Effect);
@@ -51,9 +51,9 @@ export const LAWS: ModDef[] = [
   { id: 'jack-of-all', name: 'Jack of All Trades', group: 'focus', flavor: 'Every strategy you dabble in adds +8% to every building.', fx: [{ k: 'wide', x: 1.08 }] },
   // ---- Pact Laws
   { id: 'grand-coalition', name: 'Grand Coalition', group: 'pact-deal', flavor: 'Every Pact spans five strategies.', fx: [], deal: { size: 5 } },
-  { id: 'tight-knit', name: 'Tight-Knit Pacts', group: 'pact-deal', flavor: 'Pacts span only three strategies, but there are two more of them.', fx: [], deal: { size: 3, combos: 2 } },
-  { id: 'treaty-season', name: 'Treaty Season', group: 'pact-count', flavor: 'Two more Pacts are on the table.', fx: [], deal: { combos: 2 } },
-  { id: 'cold-war', name: 'Cold War', group: 'pact-count', flavor: 'Two fewer Pacts, but each pays 50% more.', fx: [{ k: 'pactPow', x: 1.5 }], deal: { combos: -2 } },
+  { id: 'tight-knit', name: 'Tight-Knit Pacts', group: 'pact-deal', flavor: 'Pacts span only three strategies.', fx: [], deal: { size: 3 } },
+  { id: 'treaty-season', name: 'Treaty Season', group: 'pact-count', flavor: 'Pacts are 25% off and pay 25% more; upgrades cost 25% more.', fx: [{ k: 'pactCost', x: 0.75 }, { k: 'pactPow', x: 1.25 }, { k: 'upCostMul', x: 1.25 }] },
+  { id: 'cold-war', name: 'Cold War', group: 'pact-count', flavor: 'Pacts pay 50% more, and sabotage is half price.', fx: [{ k: 'pactPow', x: 1.5 }, { k: 'powCost', x: 0.5 }], favors: [4] },
   { id: 'blood-oath', name: 'Blood Oath', group: 'pact-pow', flavor: 'Pact bonuses are 25% stronger.', fx: [{ k: 'pactPow', x: 1.25 }] },
   { id: 'ironclad', name: 'Ironclad Contracts', group: 'pact-keep', flavor: 'Pacts you own never break, whatever you buy later.', fx: [{ k: 'pactKeep' }] },
   { id: 'diplomatic-discount', name: 'Diplomatic Discount', group: 'pact-cost', flavor: 'Pacts are 40% off.', fx: [{ k: 'pactCost', x: 0.6 }] },
