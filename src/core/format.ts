@@ -24,9 +24,11 @@ export function fmt(n: number, s: NumStyle = style): string {
   return neg ? `-${out}` : out;
 }
 
-/** eggs per second with one decimal when small */
+/** eggs per second: two decimals under 1 (so 0.08 and 0.14 don't both read 0.1), one decimal under 100 */
 export function fmtRate(n: number): string {
-  return n < 100 ? (Math.round(n * 10) / 10).toString() : fmt(n, 'short');
+  if (n >= 100) return fmt(n, 'short');
+  if (n > 0 && n < 1) return String(Math.round(n * 100) / 100 || Number(n.toPrecision(1)));
+  return (Math.round(n * 10) / 10).toString();
 }
 
 export function fmtTime(ms: number): string {

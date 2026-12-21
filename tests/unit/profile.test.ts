@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { freshProfile, mergeProfiles, migrate } from '../../src/core/profile';
-import { fmt, fmtTime } from '../../src/core/format';
+import { fmt, fmtRate, fmtTime } from '../../src/core/format';
 
 describe('profile', () => {
   it('migrate fills gaps and never throws', () => {
@@ -30,5 +30,10 @@ describe('profile', () => {
     expect(fmt(1234567, 'long')).toBe('1.235 million');
     expect(fmt(1e12, 'short')).toBe('1.00T');
     expect(fmtTime(61_000)).toBe('1:01');
+    expect(fmtRate(0.081)).toBe('0.08');
+    expect(fmtRate(0.135)).toBe('0.14');
+    expect(fmtRate(0.004)).toBe('0.004');
+    expect(fmtRate(4.25)).toBe('4.3');
+    expect(fmtRate(0)).toBe('0');
   });
 });

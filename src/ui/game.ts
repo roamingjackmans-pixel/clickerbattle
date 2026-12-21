@@ -636,8 +636,7 @@ export class GameScreen {
       this.set(btn.querySelector('.nm') as HTMLElement, vis ? BUILDINGS[b]!.name : '???');
       this.set(btn.querySelector('.pr') as HTMLElement, vis ? `${n > 1 ? `${n} for ` : ''}${fmt(cost, 'short')} eggs` : `${fmt(BUILDINGS[b]!.cost * 0.5, 'short')} laid to reveal`);
       this.set(btn.querySelector('.ow') as HTMLElement, String(p.owned[b]));
-      const lays = r.each[b]! * p.owned[b]!;
-      this.set(btn.querySelector('.ps') as HTMLElement, vis && p.owned[b]! > 0 ? `makes ${fmtRate(lays)}/s · ${r.eps > 0 ? Math.round((lays / r.eps) * 100) : 0}%` : '');
+      this.set(btn.querySelector('.ps') as HTMLElement, vis ? `makes ${fmtRate(r.each[b]!)}/s each` : '');
     }
   }
 

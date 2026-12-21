@@ -24,7 +24,7 @@
 Left: your egg, buffs and hits, and the eight powers. Middle: the race bar (log scale) with each side's estimated
 time to finish at its current eggs/s, a you-vs-rival table (laid, eggs/s, upgrades, golden eggs, Pacts holding; the
 leader's number in green) with who leads and by how much, your rival's buildings, buffs and hits, your platypus field,
-and the log. Building cards show what each kind makes per second and its share of yours. Everything you can hover
+and the log. Building cards show what one of each kind lays per second (two decimals under 1). Everything you can hover
 (Laws, Shifts, egg buffs and hits, table heads) opens the game's own hover card, never a browser tooltip. Right:
 upgrades (hover for exactly what they do) and buildings (×1, ×10, ×100 or Max; Shift+click buys Max). The next Shift
 is announced 30 s ahead with a toast and a chip in the top bar.
