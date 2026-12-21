@@ -35,3 +35,9 @@
 - **D14 Fifty Laws, three per match.** New Laws favour one strategy (half-price upgrades), reward focus or breadth, or
   change the Pact deal (count, size, strength, price, Ironclad). Each lists the strategies it helps or hurts so the
   store and bots can plan around it.
+- **D15 Fog Bank hides, it does not cancel.** Stopping golden eggs for 60 s cost the victim ~a fifth of their golden
+  eggs for 2% of the attacker's eggs: too strong. Now the eggs still come, faint and silent under fog, and can be
+  caught by anyone watching closely; bots spot 30% of what they normally would.
+- **D16 Underdog bonus.** A player under 1% of the rival's eggs laid gets everything ×1.3 until they pass 1%. It only
+  starts once the leader has laid 10K, so the first seconds of a race never trigger it. It keeps a lopsided match
+  (a beginner against Hard, a long sabotage streak) from feeling over; at 100× behind it rarely changes the winner.

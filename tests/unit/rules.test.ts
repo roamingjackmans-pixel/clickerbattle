@@ -128,6 +128,44 @@ describe('intents', () => {
     expect(b.bank).toBeLessThan(before);
     expect(a.made).toBeGreaterThan(1e6);
   });
+  it('Fog Bank hides golden eggs but they still come and can be caught', () => {
+    const m = fresh([]);
+    m.t = BAL.countdownMs + BAL.powersLockMs;
+    const [a, b] = m.players;
+    a.bank = a.made = 1e6;
+    b.nextGold = m.t + 1;
+    expect(apply(m, 0, { k: 'power', id: 'fog' })).toBe(true);
+    expect(rates(m, b).fog).toBe(true);
+    for (let i = 0; i < 5 && !b.gold; i++) step(m);
+    expect(b.gold).toBeTruthy();
+    expect(apply(m, 1, { k: 'gold', id: b.gold!.id })).toBe(true);
+    expect(b.golds).toBe(1);
+  });
+  it('the underdog bonus: under 1% of the rival, everything x1.3 until past 1%', () => {
+    const m = fresh([]);
+    const [a, b] = m.players;
+    a.owned[0] = 10;
+    b.owned[0] = 10;
+    const base = rates(m, b);
+    a.made = 1e6;
+    b.made = 1e3;
+    const ev: { kind: string; p: number; n?: number }[] = [];
+    step(m, BAL.stepMs, ev as never);
+    expect(b.underdog).toBe(true);
+    expect(a.underdog).toBe(false);
+    expect(ev.some((e) => e.kind === 'underdog' && e.p === 1 && e.n === 1)).toBe(true);
+    const r = rates(m, b);
+    expect(r.eps).toBeCloseTo(base.eps * BAL.underdogX);
+    expect(r.perClick).toBeCloseTo(base.perClick * BAL.underdogX);
+    b.made = a.made * 0.011;
+    step(m);
+    expect(b.underdog).toBe(false);
+    // not at the very start, before the leader has laid much
+    const m2 = fresh([]);
+    m2.players[0].made = 500;
+    step(m2);
+    expect(m2.players[1].underdog).toBe(false);
+  });
   it('a Shift arrives every five minutes', () => {
     const m = fresh([]);
     expect(m.shift).toBe(null);

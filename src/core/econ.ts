@@ -261,16 +261,18 @@ export function rates(m: MatchState, p: PlayerState, extra?: Effect[], owned: nu
   let nonFlipper = 0;
   for (let b = 1; b < NB; b++) nonFlipper += owned[b]!;
   const fingerBonus = fingers * fingersMul * nonFlipper;
+  // Underdog bonus: everything you lay x1.3 while you are far behind
+  const ud = p.underdog ? BAL.underdogX : 1;
   const each = new Array<number>(NB).fill(0);
   let eps = 0;
   for (let b = 0; b < NB; b++) {
     const base = BUILDINGS[b]!.eps + (b === 0 ? fingerBonus : 0);
-    each[b] = base * bMul[b]! * (1 + syn[b]! * synMul) * allMul * rush * slow;
+    each[b] = base * bMul[b]! * (1 + syn[b]! * synMul) * allMul * rush * slow * ud;
     eps += each[b]! * owned[b]!;
   }
   const interest = interestRate > 0 ? Math.min(p.bank * interestRate, eps * interestCap) : 0;
   // the flipper bonus on clicks is building output, so it runs at the game's speed like the buildings do
-  const perClick = ((BAL.clickBase + clickAdd + fingerBonus * BAL.speed) * clickMul + clickEps * eps) * frenzy;
+  const perClick = ((BAL.clickBase + clickAdd + fingerBonus * BAL.speed) * clickMul * ud + clickEps * eps) * frenzy;
   return {
     eps,
     interest,

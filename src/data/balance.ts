@@ -46,12 +46,18 @@ export const BAL = {
   /** Egg Rush: production x for ms */
   rushX: 3,
   rushMs: 30_000,
-  /** Bill Frenzy: clicks x for ms */
+  /** Click Frenzy: clicks x for ms */
   frenzyX: 15,
   frenzyMs: 10_000,
   /** Building Boom: +pct per building of the type you own most of, for ms */
   boomPctPer: 0.05,
   boomMs: 30_000,
+  /** Fog Bank hides golden eggs: bots spot this share of the ones they would have seen */
+  fogSeeX: 0.3,
+  /** Underdog bonus: under this share of the rival's eggs laid, all your eggs x (once the rival has laid underdogMin) */
+  underdogPct: 0.01,
+  underdogX: 1.3,
+  underdogMin: 10_000,
   /** weights of the golden outcomes: lucky, rush, frenzy, boom */
   goldWeights: [45, 30, 15, 10] as [number, number, number, number],
 

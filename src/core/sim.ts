@@ -24,7 +24,7 @@ export type Intent =
 /** what happened, for sounds, floaters and banners on whichever screen shows it */
 export interface Event {
   p: number;
-  kind: 'click' | 'buy' | 'up' | 'pact' | 'broke' | 'gold' | 'power' | 'hit' | 'blocked' | 'shift' | 'finish' | 'denied';
+  kind: 'click' | 'buy' | 'up' | 'pact' | 'broke' | 'gold' | 'power' | 'hit' | 'blocked' | 'shift' | 'finish' | 'denied' | 'underdog';
   text?: string;
   n?: number;
   id?: string;
@@ -68,6 +68,17 @@ export function step(m: MatchState, dt = BAL.stepMs, events?: Event[]): void {
     }
     m.nextShiftAt += BAL.shiftEveryMs;
   }
+  // Underdog bonus: on below 1% of the rival's eggs laid, off once past it
+  for (let i = 0; i < 2; i++) {
+    const p = m.players[i]!;
+    const o = m.players[1 - i]!;
+    const ud = o.made >= BAL.underdogMin && p.made < o.made * BAL.underdogPct;
+    if (ud !== !!p.underdog) {
+      p.underdog = ud;
+      if (ud) log(m, i, `${p.name} gets the underdog bonus.`);
+      events?.push({ p: i, kind: 'underdog', n: ud ? 1 : 0 });
+    }
+  }
   const sec = dt / 1000;
   for (let i = 0; i < 2; i++) {
     const p = m.players[i]!;
@@ -76,9 +87,10 @@ export function step(m: MatchState, dt = BAL.stepMs, events?: Event[]): void {
     p.eps = r.eps + r.interest;
     p.perClick = r.perClick;
     // golden eggs
-    if (p.gold && (m.t > p.gold.until || r.noGold || r.fog)) p.gold = null;
+    // Fog Bank hides golden eggs on screen; they still come and can still be caught
+    if (p.gold && (m.t > p.gold.until || r.noGold)) p.gold = null;
     if (!p.gold && m.t >= p.nextGold) {
-      if (!r.noGold && !r.fog) {
+      if (!r.noGold) {
         p.gold = { id: m.goldSeq++, x: 0.15 + rand(p) * 0.7, y: 0.15 + rand(p) * 0.6, until: m.t + BAL.goldStayMs * r.goldStay };
       }
       p.nextGold = m.t + (BAL.goldMinMs + rand(p) * (BAL.goldMaxMs - BAL.goldMinMs)) * r.goldFreq;
@@ -215,8 +227,8 @@ function claimGold(m: MatchState, pi: number, events?: Event[]): void {
     events?.push({ p: pi, kind: 'gold', text: `Egg Rush! Buildings ×${Math.round(BAL.rushX * r.goldPow * 10) / 10}` });
   } else if (kind === 2) {
     p.buffs.push({ kind: 'frenzy', until: m.t + BAL.frenzyMs * r.goldDur, x: BAL.frenzyX * r.goldPow });
-    text = 'Bill Frenzy!';
-    events?.push({ p: pi, kind: 'gold', text: `Bill Frenzy! Clicks ×${Math.round(BAL.frenzyX * r.goldPow)}` });
+    text = 'Click Frenzy!';
+    events?.push({ p: pi, kind: 'gold', text: `Click Frenzy! Clicks ×${Math.round(BAL.frenzyX * r.goldPow)}` });
   } else {
     let b = 0;
     for (let i = 1; i < p.owned.length; i++) if (p.owned[i]! >= p.owned[b]!) b = i;
@@ -279,7 +291,6 @@ function usePower(m: MatchState, pi: number, id: string, events?: Event[]): bool
     return true;
   }
   tp.hits.push({ power: id, until: m.t + d.ms * r.powDur * tr.armor, from: pi });
-  if (d.kind === 'fog') tp.gold = null;
   log(m, pi, `${p.name} used ${d.name} on ${tp.name}.`);
   events?.push({ p: ti, kind: 'hit', id });
   events?.push({ p: pi, kind: 'power', id });

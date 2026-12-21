@@ -50,6 +50,8 @@ export interface PlayerState {
   hits: Hit[];
   /** Burrow Down: blocks the next power until this time */
   shieldUntil: number;
+  /** Underdog bonus: under 1% of the rival's eggs laid */
+  underdog: boolean;
   powerReadyAt: number;
   powersUsed: number;
   /** anti-autoclicker window */
@@ -110,6 +112,7 @@ export function newPlayer(name: string, bot: BotLevel | null, rng: number): Play
     buffs: [],
     hits: [],
     shieldUntil: 0,
+    underdog: false,
     powerReadyAt: 0,
     powersUsed: 0,
     cpsT: 0,

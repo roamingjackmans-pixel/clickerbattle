@@ -159,7 +159,9 @@ export function botStep(m: MatchState, pi: number, brain: Brain, dt: number, eve
   // golden eggs
   if (p.gold && p.gold.id !== brain.goldId) {
     brain.goldId = p.gold.id;
-    brain.goldAt = rnd(brain) < sk.goldSee ? m.t + sk.goldMs[0] + rnd(brain) * (sk.goldMs[1] - sk.goldMs[0]) : Infinity;
+    // in a Fog Bank the egg is hidden: much harder to spot
+    const fogged = p.hits.some((h) => h.until > m.t && POWERS.find((d) => d.id === h.power)?.kind === 'fog');
+    brain.goldAt = rnd(brain) < sk.goldSee * (fogged ? BAL.fogSeeX : 1) ? m.t + sk.goldMs[0] + rnd(brain) * (sk.goldMs[1] - sk.goldMs[0]) : Infinity;
   }
   if (p.gold && p.gold.id === brain.goldId && m.t >= brain.goldAt) apply(m, pi, { k: 'gold', id: p.gold.id }, events);
   if (m.t < brain.nextThink) return;

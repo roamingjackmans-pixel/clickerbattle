@@ -58,6 +58,19 @@ const pactBg = (combo: number): string => {
 
 const fmtX = (x: number): string => String(Math.round(x * 100) / 100);
 
+/** the game's own hover card for chips, pills and small things (never the browser's grey title tooltip).
+ * Lines in `more` that start with ~ are flavour (italic). */
+function tipData(id: string, kind: string, head: string, fx: string, more: string[] = []): Record<string, string> {
+  return { 'data-tid': id, 'data-tk': kind, 'data-th': head, 'data-tf': fx, 'data-tm': more.filter(Boolean).join('\n') };
+}
+interface Pill {
+  c: string;
+  t: string;
+  tip: Record<string, string>;
+}
+const pillKey = (ps: Pill[]): string => ps.map((x) => `${x.c}|${x.t}|${Object.values(x.tip).join('|')}`).join('#');
+const ratio = (x: number): string => (x < 10 ? x.toFixed(1) : fmt(x, 'short'));
+
 export class GameScreen {
   root: HTMLElement;
   private s: Session;
@@ -76,7 +89,7 @@ export class GameScreen {
   private bldKey = '';
   private logKey = '';
   private modsKey = '';
-  private tipFor: { kind: 'b' | 'u' | 'p' | 'k' | 's'; i: number | string } | null = null;
+  private tipFor: { kind: 'b' | 'u' | 'p' | 'k' | 's' | 'x'; i: number | string } | null = null;
   private stratEls: HTMLElement[] = [];
   private tip: HTMLElement;
   private lastPointer = { x: 0, y: 0 };
@@ -110,7 +123,7 @@ export class GameScreen {
       el('div', { class: 'title' }, 'Clicker Battle'),
       this.ref('mods', el('div', { class: 'mods' })),
       this.ref('clock', el('div', { class: 'clock' })),
-      el('button', { class: 'btn alt', onclick: () => this.o.onMenu(), title: 'Give up or leave' }, 'Menu'),
+      el('button', { class: 'btn alt', onclick: () => this.o.onMenu(), ...tipData('menu', 'Menu', 'Menu', 'Settings, give up or leave the match.') }, 'Menu'),
     ]);
     const powers = el('div', { class: 'powers' });
     for (const d of POWERS) {
@@ -134,7 +147,8 @@ export class GameScreen {
       el('div', { class: 'race' }, [
         el('div', { class: 'legend' }, [this.ref('raceMe', el('span', { class: 'me' })), this.ref('raceGoal', el('span', {}, 'Goal: 1 trillion eggs')), this.ref('raceRival', el('span', { class: 'rival' }))]),
         el('div', { class: 'bar' }, [this.ref('fillMe', el('div', { class: 'fill me' })), this.ref('fillRival', el('div', { class: 'fill rival' }))]),
-        el('div', { class: 'hint' }, 'Bar is on a log scale: each tenth is ten times more eggs.'),
+        this.ref('vs', el('div', { class: 'vs', 'aria-label': 'You and your rival' })),
+        this.ref('lead', el('div', { class: 'lead' })),
       ]),
       el('div', { class: 'rival' }, [
         this.ref('rName', el('div', { class: 'rname' })),
@@ -147,14 +161,14 @@ export class GameScreen {
     ]);
     const steps = el('div', { class: 'seg small' });
     for (const n of [1, 10, 100, 0] as const) {
-      steps.append(el('button', { class: this.o.buyStep === n ? 'on' : '', 'data-step': String(n), title: n ? `Buy ${n} at a time` : 'Buy as many as you can afford (Shift+click does this too)', onclick: () => this.setStep(n) }, n ? `×${n}` : 'Max'));
+      steps.append(el('button', { class: this.o.buyStep === n ? 'on' : '', 'data-step': String(n), ...tipData(`step:${n}`, 'Buildings', n ? `Buy ${n} at a time` : 'Buy as many as you can', n ? `Each click on a building buys ${n}.` : 'Each click on a building buys as many as you can afford.', ['Shift+click a building always buys as many as you can.']), onclick: () => this.setStep(n) }, n ? `×${n}` : 'Max'));
     }
     const blds = el('div', { class: 'blds' });
     for (let b = 0; b < NB; b++) {
       const bd = BUILDINGS[b]!;
       const btn = el('button', { class: 'bld', 'data-b': String(b), onclick: (e: MouseEvent) => this.buy(b, e.shiftKey), onmouseenter: () => (this.tipFor = { kind: 'b', i: b }), onmouseleave: () => (this.tipFor = null) }, [
         el('img', { src: buildingIconUrl(b, 96), alt: '' }),
-        el('div', {}, [el('div', { class: 'nm' }, bd.name), el('div', { class: 'pr' }, '')]),
+        el('div', {}, [el('div', { class: 'nm' }, bd.name), el('div', { class: 'pr' }, ''), el('div', { class: 'ps' }, '')]),
         el('div', { class: 'ow' }, '0'),
       ]) as HTMLButtonElement;
       this.bldButtons.push(btn);
@@ -177,6 +191,28 @@ export class GameScreen {
       this.q.get('strats')!.append(c);
     }
     this.root.append(top, el('div', { class: 'cols' }, [left, mid, right]));
+    // you vs your rival, under the race bar
+    const vs = this.q.get('vs')!;
+    const cols = [
+      ['', ''],
+      ['Laid', 'Eggs laid this match (the race is to 1 trillion).'],
+      ['Eggs/s', 'Eggs laid per second by buildings (and bank interest).'],
+      ['Upgrades', 'Upgrades bought (Pacts not counted).'],
+      ['Golden', 'Golden eggs caught.'],
+      ['Pacts', 'Pacts still holding (paying their bonus).'],
+    ] as const;
+    cols.forEach(([h, d], c) => vs.append(el('span', { class: 'vh', ...(h ? tipData(`vs:${c}`, 'You vs rival', h, d) : {}) }, h)));
+    for (const who of ['me', 'rival']) cols.forEach((_, c) => vs.append(this.ref(`vs-${who}-${c}`, el('span', { class: `vc ${c ? '' : `nm ${who}`}` }))));
+    // hover cards for anything carrying tipData (chips, pills, table heads)
+    this.root.addEventListener('mouseover', (e) => {
+      const t = (e.target as HTMLElement).closest<HTMLElement>('[data-tid]');
+      if (t) this.tipFor = { kind: 'x', i: t.dataset.tid ?? '' };
+    });
+    this.root.addEventListener('mouseout', (e) => {
+      if (this.tipFor?.kind !== 'x') return;
+      const to = (e.relatedTarget as HTMLElement | null)?.closest?.<HTMLElement>('[data-tid]');
+      if (!to || to.dataset.tid !== this.tipFor.i) this.tipFor = null;
+    });
     this.q.get('myName')!.textContent = m.players[me]!.name;
     this.q.get('rName')!.textContent = `Rival: ${m.players[1 - me]!.name}`;
 
@@ -306,11 +342,19 @@ export class GameScreen {
             Sfx.blocked();
             this.toast(`Your burrow blocked their ${POWER_INDEX[e.id ?? '']?.name}!`);
             break;
+          case 'underdog':
+            if (e.n) {
+              Sfx.gold();
+              this.banner('Underdog bonus!', `Your eggs ×${BAL.underdogX} until you reach 1% of ${m.players[1 - me]!.name}'s`, 'good', 3500);
+            } else this.toast('Underdog bonus over: you passed 1% of your rival');
+            break;
           case 'denied':
             Sfx.denied();
             if (e.text) this.toast(e.text);
             break;
         }
+      } else if (e.kind === 'underdog' && e.n) {
+        this.toast(`${m.players[e.p]?.name} gets the underdog bonus: eggs ×${BAL.underdogX}`);
       } else if (e.kind === 'shift' && e.id) {
         const sh = SHIFT_INDEX[e.id];
         Sfx.shift();
@@ -381,13 +425,13 @@ export class GameScreen {
         const l = LAW_INDEX[id];
         if (l) {
           const helps = [l.favors?.length ? `Helps ${l.favors.map((st) => STRATEGIES[st]?.name).join(', ')}.` : '', l.avoid?.length ? `Hurts ${l.avoid.map((st) => STRATEGIES[st]?.name).join(', ')}.` : ''].filter(Boolean).join(' ');
-          mods.append(el('span', { class: 'chip law', title: `Law (whole match): ${l.flavor}${l.fx.length ? `\n${describe(l.fx)}` : ''}${helps ? `\n${helps}` : ''}` }, `⚖ ${l.name}`));
+          mods.append(el('span', { class: 'chip law', ...tipData(`law:${id}`, 'Law · the whole match', l.name, l.fx.length ? describe(l.fx) : l.flavor, [l.fx.length ? `~${l.flavor}` : '', helps]) }, `⚖ ${l.name}`));
         }
       }
       const sh = m.shift ? SHIFT_INDEX[m.shift] : null;
-      if (sh) mods.append(el('span', { class: 'chip shift', title: `Shift (until the next one): ${sh.flavor}\n${describe(sh.fx)}` }, `⟳ ${sh.name}`));
+      if (sh) mods.append(el('span', { class: 'chip shift', ...tipData(`shift:${sh.id}`, 'Shift · until the next one', sh.name, describe(sh.fx), [`~${sh.flavor}`, 'A new Shift comes every 5 minutes.']) }, `⟳ ${sh.name}`));
       const nx = m.shiftQueue[0] ? SHIFT_INDEX[m.shiftQueue[0]] : null;
-      if (nx && m.nextShiftAt - m.t < BAL.shiftWarnMs) mods.append(el('span', { class: 'chip next', title: `Coming next: ${nx.flavor}\n${describe(nx.fx)}` }, `Next: ${nx.name}`));
+      if (nx && m.nextShiftAt - m.t < BAL.shiftWarnMs) mods.append(el('span', { class: 'chip next', ...tipData(`next:${nx.id}`, 'Next Shift · coming soon', nx.name, describe(nx.fx), [`~${nx.flavor}`]) }, `Next: ${nx.name}`));
     }
     // a heads-up 30 s before each Shift
     const nx2 = m.shiftQueue[0];
@@ -403,28 +447,42 @@ export class GameScreen {
     this.set(this.q.get('clock')!, `⏱ ${fmtTime(play)} · next Shift ${fmtTime(m.nextShiftAt - m.t)}`);
   }
 
-  private updateStatus(m: MatchState, p: PlayerState, r: Rates): void {
-    const pills: string[] = [];
+  /** buffs, sabotage and bonuses on a player, as pills with hover cards (mine: on your egg; else: on your rival) */
+  private effectPills(m: MatchState, p: PlayerState, o: PlayerState, r: Rates | null, mine: boolean): Pill[] {
+    const ps: Pill[] = [];
+    const tag = mine ? 'me' : 'r';
+    const secs = (until: number): number => Math.max(0, Math.ceil((until - m.t) / 1000));
     for (const h of p.hits) {
       const d = POWER_INDEX[h.power];
-      if (d) pills.push(`bad|${d.name}: ${Math.ceil((h.until - m.t) / 1000)}s`);
+      if (!d) continue;
+      ps.push({ c: 'bad', t: `${d.name}: ${secs(h.until)}s`, tip: tipData(`${tag}:hit:${d.id}`, mine ? `Sabotage · from ${o.name}` : `Sabotage · on ${p.name}`, d.name, mine ? d.hit : d.desc, [`${secs(h.until)} s left.`, mine ? 'Burrow Down (key 8) blocks the next power used on you.' : '']) });
     }
     for (const b of p.buffs) {
-      const s = Math.ceil((b.until - m.t) / 1000);
-      if (b.kind === 'rush') pills.push(`good|Egg Rush ×${Math.round(b.x * 10) / 10}: ${s}s`);
-      else if (b.kind === 'frenzy') pills.push(`good|Bill Frenzy ×${Math.round(b.x)}: ${s}s`);
-      else pills.push(`good|${BUILDINGS[b.b ?? 0]?.plural} Boom ×${Math.round(b.x * 10) / 10}: ${s}s`);
+      const x = Math.round(b.x * 10) / 10;
+      const left = `${secs(b.until)} s left.`;
+      if (b.kind === 'rush') ps.push({ c: 'good', t: `Egg Rush ×${x}: ${secs(b.until)}s`, tip: tipData(`${tag}:rush`, 'Golden egg', 'Egg Rush', `All ${mine ? 'your' : 'their'} buildings lay ×${x}.`, [left]) });
+      else if (b.kind === 'frenzy') ps.push({ c: 'good', t: `Click Frenzy ×${Math.round(b.x)}: ${secs(b.until)}s`, tip: tipData(`${tag}:frenzy`, 'Golden egg', 'Click Frenzy', `Every click lays ×${Math.round(b.x)}.`, [left]) });
+      else {
+        const pl = BUILDINGS[b.b ?? 0]?.plural ?? 'Buildings';
+        ps.push({ c: 'good', t: `${pl} Boom ×${x}: ${secs(b.until)}s`, tip: tipData(`${tag}:boom`, 'Golden egg', `${pl} Boom`, `${mine ? 'Your' : 'Their'} ${pl} lay ×${x} (+${Math.round(BAL.boomPctPer * 100)}% for each one owned).`, [left]) });
+      }
     }
-    if (p.shieldUntil > m.t) pills.push(`shield|Burrowed down: ${Math.ceil((p.shieldUntil - m.t) / 1000)}s`);
-    if (r.noGold) pills.push('|No golden eggs this Law/Shift');
-    const key = pills.join('#');
+    if (p.shieldUntil > m.t) ps.push({ c: 'shield', t: `Burrowed down: ${secs(p.shieldUntil)}s`, tip: tipData(`${tag}:shield`, 'Power', 'Burrow Down', mine ? 'Blocks the next power your rival uses on you.' : 'Blocks the next power you use on them.', [`${secs(p.shieldUntil)} s left.`]) });
+    if (p.underdog) {
+      const need = o.made * BAL.underdogPct;
+      ps.push({ c: 'under', t: `Underdog bonus ×${BAL.underdogX}`, tip: tipData(`${tag}:underdog`, 'Comeback', 'Underdog bonus', `Everything ${mine ? 'you lay' : 'they lay'} ×${BAL.underdogX}: buildings and clicks.`, [`${mine ? 'You have' : 'They have'} laid under 1% of ${mine ? `${o.name}'s` : 'your'} eggs. It lasts until ${mine ? 'you pass' : 'they pass'} ${fmt(need, 'short')} eggs laid.`]) });
+    }
+    if (mine && r?.noGold) ps.push({ c: '', t: 'No golden eggs', tip: tipData('me:nogold', 'Law / Shift', 'No golden eggs', 'A Law or Shift in play stops golden eggs.') });
+    return ps;
+  }
+
+  private updateStatus(m: MatchState, p: PlayerState, r: Rates): void {
+    const pills = this.effectPills(m, p, m.players[1 - this.s.me]!, r, true);
+    const key = pillKey(pills);
     const st = this.q.get('status')!;
     if (this.txt.get(st) !== key) {
       this.txt.set(st, key);
-      st.replaceChildren(...pills.map((x) => {
-        const [c, t] = x.split('|');
-        return el('div', { class: `pill ${c}` }, t ?? '');
-      }));
+      st.replaceChildren(...pills.map((x) => el('div', { class: `pill ${x.c}`, ...x.tip }, x.t)));
     }
   }
 
@@ -439,33 +497,51 @@ export class GameScreen {
     };
     this.set(this.q.get('raceMe')!, `You: ${fmt(p.made, 'short')}${eta(p)}`);
     this.set(this.q.get('raceRival')!, `${o.name}: ${fmt(o.made, 'short')}${eta(o)}`);
+    // you vs your rival
+    const held = (q: PlayerState): number => {
+      const u = usedMask(q.ups);
+      const kept = pactsKept(m);
+      return q.pacts.filter((k) => pactHolds(m, k, u, kept)).length;
+    };
+    const row = (q: PlayerState): number[] => [q.made, q.eps, q.ups.length, q.golds, held(q)];
+    const a = row(p);
+    const b = row(o);
+    const show = [(n: number) => fmt(n, 'short'), (n: number) => fmtRate(n), String, String, String];
+    for (const [who, mine, other, name] of [['me', a, b, 'You'], ['rival', b, a, o.name]] as const) {
+      this.set(this.q.get(`vs-${who}-0`)!, name);
+      for (let c = 0; c < 5; c++) {
+        const cell = this.q.get(`vs-${who}-${c + 1}`)!;
+        this.set(cell, show[c]!(mine[c]!));
+        cell.classList.toggle('win', mine[c]! > other[c]!);
+      }
+    }
+    let lead = 'Even so far';
+    if (p.made > 0 || o.made > 0) {
+      const x = Math.max(p.made, o.made) / Math.max(1, Math.min(p.made, o.made));
+      lead = x < 1.1 ? 'Neck and neck' : p.made > o.made ? `You lead: ×${ratio(x)} their eggs laid` : `${o.name} leads: ×${ratio(x)} your eggs laid`;
+    }
+    if (p.underdog) lead += ` · your underdog bonus is on until ${fmt(o.made * BAL.underdogPct, 'short')}`;
+    else if (o.underdog) lead += ' · their underdog bonus is on';
+    this.set(this.q.get('lead')!, lead);
   }
 
   private updateRival(m: MatchState, o: PlayerState): void {
-    this.set(this.q.get('rNums')!, `${fmt(o.made, 'short')} laid · ${fmtRate(o.eps)}/s · ${fmtRate(o.perClick)}/click`);
+    const oUsed = usedMask(o.ups);
+    const oHeld = o.pacts.filter((k) => pactHolds(m, k, oUsed)).length;
+    this.set(this.q.get('rNums')!, `${oUsed ? stratNames(oUsed) : 'No strategy yet'}${oHeld ? ` · ${oHeld} Pact${oHeld > 1 ? 's' : ''}` : ''} · ${fmtRate(o.perClick)}/click`);
     const top = o.owned.map((n, b) => ({ n, b })).filter((x) => x.n > 0).sort((a, b) => b.b - a.b).slice(0, 6);
     const key = top.map((x) => `${x.b}:${x.n}`).join(',');
     const rb = this.q.get('rBuild')!;
     if (this.txt.get(rb) !== key) {
       this.txt.set(rb, key);
-      rb.replaceChildren(...(top.length ? top.map((x) => el('span', { title: BUILDINGS[x.b]!.name }, [el('img', { src: buildingIconUrl(x.b, 52), alt: '' }), String(x.n)])) : [el('span', {}, 'No buildings yet')]));
+      rb.replaceChildren(...(top.length ? top.map((x) => el('span', tipData(`rb:${x.b}`, `${o.name}'s buildings`, BUILDINGS[x.b]!.name, `They own ${x.n}.`, [`~${BUILDINGS[x.b]!.desc}`]), [el('img', { src: buildingIconUrl(x.b, 52), alt: '' }), String(x.n)])) : [el('span', {}, 'No buildings yet')]));
     }
-    const pills: string[] = [];
-    for (const h of o.hits) pills.push(`bad|${POWER_INDEX[h.power]?.name}: ${Math.ceil((h.until - m.t) / 1000)}s`);
-    for (const b of o.buffs) pills.push(`good|${b.kind === 'rush' ? 'Egg Rush' : b.kind === 'frenzy' ? 'Bill Frenzy' : 'Boom'} ${Math.ceil((b.until - m.t) / 1000)}s`);
-    if (o.shieldUntil > m.t) pills.push('shield|Burrowed down');
-    const oUsed = usedMask(o.ups);
-    const oHeld = o.pacts.filter((k) => pactHolds(m, k, oUsed)).length;
-    pills.push(`|${oUsed ? stratNames(oUsed) : 'No strategy yet'}${oHeld ? ` · ${oHeld} Pact${oHeld > 1 ? 's' : ''}` : ''}`);
-    pills.push(`|${o.ups.length} upgrades · ${o.golds} golden`);
-    const k2 = pills.join('#');
+    const pills = this.effectPills(m, o, m.players[this.s.me]!, null, false);
+    const k2 = pillKey(pills);
     const rs = this.q.get('rStat')!;
     if (this.txt.get(rs) !== k2) {
       this.txt.set(rs, k2);
-      rs.replaceChildren(...pills.map((x) => {
-        const [c, t] = x.split('|');
-        return el('span', { class: `pill ${c}` }, t ?? '');
-      }));
+      rs.replaceChildren(...pills.map((x) => el('span', { class: `pill ${x.c}`, ...x.tip }, x.t)));
     }
   }
 
@@ -481,7 +557,6 @@ export class GameScreen {
       const why = powerBlock(m, me, d.id, r);
       b.disabled = !!why;
       b.classList.toggle('ready', !why);
-      b.title = why ? `${d.name}: ${why}` : d.desc;
       this.set(b.querySelector('.cost') as HTMLElement, fmt(powerCost(m, p, r, d.id), 'short'));
       const cdEl = b.querySelector('.cd') as HTMLElement;
       const cdv = `${Math.round(Math.max(0, Math.min(100, cdPct)))}%`;
@@ -536,8 +611,8 @@ export class GameScreen {
         const u = UPGRADES[i]!;
         const hit = pactImpact(m, p, i);
         const kids: (HTMLElement | string)[] = [el('img', { src: upIcon(i, 76), alt: '' })];
-        if (hit.breaks) kids.push(el('span', { class: 'warn', title: `Breaks ${hit.breaks} of your Pacts` }, '!'));
-        else if (hit.closes && used) kids.push(el('span', { class: 'warn soft', title: `Closes ${hit.closes} Pacts to you` }, '−'));
+        if (hit.breaks) kids.push(el('span', { class: 'warn' }, '!'));
+        else if (hit.closes && used) kids.push(el('span', { class: 'warn soft' }, '−'));
         return el('button', { class: `up p-${u.path}`, 'data-up': String(i), 'aria-label': u.name, style: u.strat >= 0 ? `background: ${STRATEGIES[u.strat]!.color}` : '', onclick: () => this.send({ k: 'up', i }), onmouseenter: () => (this.tipFor = { kind: 'u', i }), onmouseleave: () => (this.tipFor = null) }, kids);
       });
       ups.replaceChildren(...(pactTiles.length || upTiles.length ? [...pactTiles, ...upTiles] : [el('div', { class: 'empty' }, 'Upgrades appear here as you build, click and catch golden eggs.')]));
@@ -561,6 +636,8 @@ export class GameScreen {
       this.set(btn.querySelector('.nm') as HTMLElement, vis ? BUILDINGS[b]!.name : '???');
       this.set(btn.querySelector('.pr') as HTMLElement, vis ? `${n > 1 ? `${n} for ` : ''}${fmt(cost, 'short')} eggs` : `${fmt(BUILDINGS[b]!.cost * 0.5, 'short')} laid to reveal`);
       this.set(btn.querySelector('.ow') as HTMLElement, String(p.owned[b]));
+      const lays = r.each[b]! * p.owned[b]!;
+      this.set(btn.querySelector('.ps') as HTMLElement, vis && p.owned[b]! > 0 ? `makes ${fmtRate(lays)}/s · ${r.eps > 0 ? Math.round((lays / r.eps) * 100) : 0}%` : '');
     }
   }
 
@@ -588,7 +665,18 @@ export class GameScreen {
       return;
     }
     let html: (HTMLElement | string)[] = [];
-    if (t.kind === 'b') {
+    if (t.kind === 'x') {
+      const e = this.root.querySelector<HTMLElement>(`[data-tid="${CSS.escape(String(t.i))}"]`);
+      if (!e) {
+        this.tipFor = null;
+        this.tip.classList.add('hidden');
+        return;
+      }
+      const d = e.dataset;
+      html = [el('div', { class: 'path' }, d.tk ?? ''), el('div', { class: 't1' }, [el('span', {}, d.th ?? '')])];
+      if (d.tf) html.push(el('div', { class: 'fx' }, d.tf));
+      for (const line of (d.tm ?? '').split('\n').filter(Boolean)) html.push(line.startsWith('~') ? el('div', { class: 'fl' }, line.slice(1)) : el('div', { class: 'st' }, line));
+    } else if (t.kind === 'b') {
       const b = t.i as number;
       const bd = BUILDINGS[b]!;
       if (!buildingVisible(p, b)) {
@@ -745,11 +833,33 @@ export class GameScreen {
     }
   }
 
+  private fogCache: { key: string; c: HTMLCanvasElement } | null = null;
+  /** Fog Bank: soft clouds over the egg, drawn once per size */
+  private fogLayer(w: number, h: number): HTMLCanvasElement {
+    const key = `${w}x${h}:${this.dpr}`;
+    if (this.fogCache?.key === key) return this.fogCache.c;
+    const c = document.createElement('canvas');
+    c.width = Math.round(w * this.dpr);
+    c.height = Math.round(h * this.dpr);
+    const g = c.getContext('2d')!;
+    g.scale(this.dpr, this.dpr);
+    g.fillStyle = 'rgba(236, 242, 246, 0.38)';
+    const s0 = Math.min(w, h);
+    const blobs = [[0.12, 0.2, 0.26], [0.42, 0.14, 0.3], [0.78, 0.22, 0.28], [0.95, 0.45, 0.22], [0.22, 0.48, 0.3], [0.58, 0.44, 0.34], [0.86, 0.66, 0.28], [0.36, 0.74, 0.3], [0.68, 0.84, 0.26], [0.08, 0.78, 0.22]];
+    for (const [x, y, rr] of blobs) {
+      g.beginPath();
+      g.arc(x! * w, y! * h, rr! * s0, 0, Math.PI * 2);
+      g.fill();
+    }
+    this.fogCache = { key, c };
+    return c;
+  }
+
   private eggKey = '';
   private drawEgg(m: MatchState, p: PlayerState, r2: Rates, dtMs: number): void {
     // nothing moving: keep last frame
     const idle = this.squash <= 0 && !this.floaters.length && !this.bits.length && !p.gold;
-    const key = `${this.eggCanvas.clientWidth}x${this.eggCanvas.clientHeight}:${r2.noClick}:${this.dpr}`;
+    const key = `${this.eggCanvas.clientWidth}x${this.eggCanvas.clientHeight}:${r2.noClick}:${r2.fog}:${this.dpr}`;
     if (idle && key === this.eggKey) return;
     this.eggKey = idle ? key : '';
     const { w, h, ctx } = this.fit(this.eggCanvas);
@@ -775,18 +885,20 @@ export class GameScreen {
       const gy = p.gold.y * h;
       if (p.gold.id !== this.lastGoldId) {
         this.lastGoldId = p.gold.id;
-        Sfx.goldAppear();
+        // in a Fog Bank it comes silently
+        if (!r2.fog) Sfx.goldAppear();
       }
       const left = p.gold.until - m.t;
       const pulse = this.o.reducedMotion ? 1 : 1 + 0.06 * Math.sin(m.t / 160);
       const gs = eggSprite(Math.round(gr), true);
       const gw = (gs.width / this.dprArt()) * pulse;
       const gh = (gs.height / this.dprArt()) * pulse;
-      ctx.globalAlpha = left < 2000 ? 0.4 + 0.6 * (left / 2000) : 1;
+      ctx.globalAlpha = (left < 2000 ? 0.4 + 0.6 * (left / 2000) : 1) * (r2.fog ? 0.22 : 1);
       ctx.drawImage(gs, gx - gw / 2, gy - gh / 2, gw, gh);
       ctx.globalAlpha = 1;
       this.goldBox = { x: gx, y: gy, r: gr * 1.2, id: p.gold.id };
     } else this.goldBox = { x: 0, y: 0, r: 0, id: -1 };
+    if (r2.fog) ctx.drawImage(this.fogLayer(w, h), 0, 0, w, h);
     // bits and floaters
     if (this.bits.length) {
       const small = eggSprite(7, false);
